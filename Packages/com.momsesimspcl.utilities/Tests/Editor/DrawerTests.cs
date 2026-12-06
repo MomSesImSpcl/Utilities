@@ -1,5 +1,9 @@
+using System;
 using MomSesImSpcl.Utilities.Editor;
 using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace MomSesImSpcl.Utilities.Tests
 {
@@ -27,6 +31,84 @@ namespace MomSesImSpcl.Utilities.Tests
             Assert.AreEqual("Body", ElementNameDrawer.GetLabel(_names, 1));
             Assert.IsNull(ElementNameDrawer.GetLabel(_names, 2));
             Assert.AreEqual("Head 0", ElementNameDrawer.GetLabel(new ElementNamesAttribute(true, "Head"), 0));
+        }
+
+        /// <summary>
+        /// <see cref="AsEnumDrawer"/> reads and writes every integer width, keeps the bits of negative and full-range values, and reports unusable fields.
+        /// </summary>
+        [Test]
+        public void AsEnumDrawer_RoundTrips()
+        {
+            var _holder = ScriptableObject.CreateInstance<EnumHolder>();
+
+            try
+            {
+                using var _serializedObject = new SerializedObject(_holder);
+                var _byte = _serializedObject.FindProperty(nameof(EnumHolder.byteField));
+                var _long = _serializedObject.FindProperty(nameof(EnumHolder.longField));
+                var _ulong = _serializedObject.FindProperty(nameof(EnumHolder.ulongField));
+
+                AsEnumDrawer.SetValue(_byte, ByteFlags.A | ByteFlags.C);
+                AsEnumDrawer.SetValue(_long, SignedEnum.Negative);
+                AsEnumDrawer.SetValue(_ulong, UnsignedEnum.Max);
+                _serializedObject.ApplyModifiedPropertiesWithoutUndo();
+
+                Assert.AreEqual(5, _holder.byteField);
+                Assert.AreEqual(-3, _holder.longField);
+                Assert.AreEqual(ulong.MaxValue, _holder.ulongField);
+                Assert.AreEqual(ByteFlags.A | ByteFlags.C, AsEnumDrawer.GetValue(_byte, typeof(ByteFlags)));
+                Assert.AreEqual(SignedEnum.Negative, AsEnumDrawer.GetValue(_long, typeof(SignedEnum)));
+                Assert.AreEqual(UnsignedEnum.Max, AsEnumDrawer.GetValue(_ulong, typeof(UnsignedEnum)));
+
+                Assert.IsNull(AsEnumDrawer.GetError(_byte, typeof(ByteFlags)));
+                Assert.IsNotNull(AsEnumDrawer.GetError(_byte, typeof(int)));
+                Assert.IsNotNull(AsEnumDrawer.GetError(_serializedObject.FindProperty(nameof(EnumHolder.floatField)), typeof(ByteFlags)));
+            }
+            finally
+            {
+                Object.DestroyImmediate(_holder);
+            }
+        }
+        #endregion
+
+        #region Types
+        /// <summary>
+        /// A flags enum.
+        /// </summary>
+        [Flags]
+        private enum ByteFlags : byte { A = 1, B = 2, C = 4 }
+
+        /// <summary>
+        /// An enum with a negative value.
+        /// </summary>
+        private enum SignedEnum : long { Negative = -3, Zero = 0 }
+
+        /// <summary>
+        /// An enum with the full <see cref="ulong"/> range.
+        /// </summary>
+        private enum UnsignedEnum : ulong { Zero = 0, Max = ulong.MaxValue }
+
+        /// <summary>
+        /// Holds fields of several integer widths.
+        /// </summary>
+        private sealed class EnumHolder : ScriptableObject
+        {
+            /// <summary>
+            /// A <see cref="byte"/> field.
+            /// </summary>
+            public byte byteField;
+            /// <summary>
+            /// A <see cref="long"/> field.
+            /// </summary>
+            public long longField;
+            /// <summary>
+            /// A <see cref="ulong"/> field.
+            /// </summary>
+            public ulong ulongField;
+            /// <summary>
+            /// A field that can't be drawn as an enum.
+            /// </summary>
+            public float floatField;
         }
         #endregion
     }
