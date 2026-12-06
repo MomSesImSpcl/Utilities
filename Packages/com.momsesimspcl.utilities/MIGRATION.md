@@ -376,3 +376,68 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 - `PlayerLoopHelper.AddStaticLoop` searched only the top-level phases.
 - `Filename.EscapeFilename` didn't escape `$`, so `a$41$b` came back from `UnescapeFilename` as `aAb`; `UnescapeFilename` threw `FormatException` on names such as `$name$.txt`.
 - `UnityLogger` opened its file without truncating, so a shorter log kept the tail of the previous one; it never unsubscribed, so with domain reload off every Play wrote each message once more and the old subscription hit the closed file; a failing write logged an exception, which it tried to write again, without end. Now a failed write stops the logger first, then reports the error once.
+
+## Unity object extensions *(group C PR)*
+
+### Renamed
+
+| v4 | v5 | Note |
+|---|---|---|
+| `Corner` | `UnityEngine.TextAnchor` | Same 9 names in the same order, so serialized values keep their meaning (decision 11). |
+| `CornerExtensions` | `TextAnchorExtensions` | `GetDirection`, `GetPivot`, `GetRotation`, `IsDiagonal` on `TextAnchor`. |
+| `RectTransform.WorldCornerOffset(from, to, percentage)` | `LerpWorldCorners(from, to, t)` | `t` is a fraction in `[0, 1]`, clamped; v4's "percentage" was clamped the same way, so `50` already meant `_To`. |
+| `RectTransform.WorldToCanvasPosition(camera, world)`, `Camera.WorldPointToLocalPointInRectangle(canvas, world)` | `RectTransform.TryWorldToLocalPoint(worldCamera, world, canvasCamera, out localPoint)` | One method for every canvas render mode and scale; pass `null` as `canvasCamera` for Screen Space Overlay. Returns false behind the camera. |
+| `Camera.CalculateFrustumPoints(distance, midpoints)` → `Vector3[]` | `Camera.GetFrustumPoints(distance, Span<Vector3> points, edgeCenters)` | Fills your span (`stackalloc Vector3[4]` or an array); no allocation. Same order. |
+| `Camera.CalculateFrustumPoints(index, distance, midpoints)` | `Camera.GetFrustumPoint(TextAnchor anchor, distance)` | Computes one point; corners, edge centers or the center. Index 0–3 → `LowerLeft`, `UpperLeft`, `UpperRight`, `LowerRight` (edge centers: `MiddleLeft`, `UpperCenter`, `MiddleRight`, `LowerCenter`). |
+| `Camera.CalculateFrustumPointsAtHeight(height, midpoints)` | `bool Camera.TryGetFrustumPointsAtHeight(height, Span<Vector3> points, edgeCenters)` | Returns false instead of logging when a ray misses the plane. |
+| `Camera.CalculateMouseAngle(world)` | `Camera.ScreenAngleTo(world, Vector2 screenPoint)` | Pass the cursor position yourself; v4 read `Input.mousePosition`, which throws when only the Input System package is active. |
+| `Camera.CalculateSize(distance)` | `Camera.GetFrustumSize(distance)` | World-space frustum size (v4's doc wrongly said screen size); computed from the projection matrix. |
+| `Transform.GetDistanceToHeight(height)` | `bool Transform.TryGetForwardDistanceToHeight(height, out distance)` | v4 returned a negative distance when looking away and `+Infinity` when level. |
+| `Transform.Local(offset, angles, ...)`, `Local(axis, offset, angles, ...)` | `Transform.OffsetPosition(offset, eulerAngles)` | See *Fixed*. Axis form: `OffsetPosition(Vector3.right * d, angles)`. |
+| `Selectable.GetNextActive(direction[, out previous])` | `Selectable.FindNextInteractable(direction[, out previous])` | See *Fixed*. |
+| `Object.Get<T>()` | `bool Object.TryGet<T>(out T result)` | `T` may be an interface. See *Fixed*. |
+| `GameObject/Component.GetComponentsInChildren<T>(includeInactive, excludeSelf, onlyDirectChildren)` → `IEnumerable<T>` | `GetComponentsInChildren<T>(includeInactive, excludeSelf, onlyDirectChildren, List<T> results)` | Fills your list (cleared first), like Unity's own overload. |
+| `Material.TryGetInt/TryGetFloat/TryGetColor(..., out value, bool printIfNotFound)` | Same without `printIfNotFound` | Log at the call site if you need it. |
+
+### Removed
+
+| Removed | Use instead |
+|---|---|
+| `MonoBehaviour.RectTransform()` | `transform as RectTransform`; UI `Graphic`s have `rectTransform`. |
+| `Transform.AsRectTransform()` | `transform as RectTransform`. |
+| `Transform.EulerAngles()`, `LocalEulerAngles()` (`float3`) | `(float3)transform.eulerAngles`. |
+| `Transform.Position2/3()`, `LocalPosition2/3()` (`float2`/`float3`) | `(float3)transform.position`, `((float3)transform.position).xy`. |
+| `Transform.Vector2EulerAngles()`, `LocalVector2EulerAngles()`, `Vector2Position()`, `LocalVector2Position()` | `(Vector2)transform.eulerAngles`, `(Vector2)transform.position`, ... |
+| `Transform.Local(offset, Operation, ...)`, `Local(axis, offset, Operation, ...)` | `transform.TransformPoint(offset)`. v4 applied the operation to `Vector3.zero`, so it always returned `transform.position` for `Multiply` and `Divide`. |
+| `_Visualize` / `_Duration` / `_Radius` debug parameters on camera and transform helpers | `DebugDraw.Sphere(point, ...)` at the call site. |
+| `Camera.CalculateFrustumPoints(Vector3 distanceFrom, ...)` overloads | Pass the distance: `Vector3.Dot(point - camera.transform.position, camera.transform.forward)` for the depth of a point. |
+
+### Changed signatures
+
+| v4 | v5 |
+|---|---|
+| `Camera.CanvasToWorldPosition(canvas, localPosition)` | `CanvasToWorldPosition(canvas, localPosition, distance)`; see *Fixed*. |
+| `GameObject/Component.GetComponentInChildren<T>(includeInactive, excludeSelf, onlyDirectChildren = false)` | `onlyDirectChildren` has no default; `T` may be an interface. |
+| `ColorOverLifetimeModule.SetColor(index, color)` | Throws `InvalidOperationException` in the color modes (no keys) and `ArgumentOutOfRangeException` for a missing key. |
+
+### Changed behaviour
+
+- Child searches treat a `GameObject` as inactive by `activeInHierarchy`, as Unity's own `GetComponentInChildren` does; v4 used `activeSelf`.
+- `AnimatorExtensions.StateNameToHash` throws `InvalidOperationException` in the editor while the `Animator` isn't initialized (inactive): it then reports no layers, so `out layerIndex` would be `-1`.
+- `MaterialExtensions.TryGetInt` reads `Integer` properties only. Legacy ShaderLab `Int` properties are stored as floats: read them with `TryGetFloat`.
+- `TMPInputFieldExtensions.Deselect` also clears the `EventSystem` selection when the field is selected; otherwise the next Submit input activated it again.
+- `Camera.TryGetFrustumPointsAtHeight` casts rays through the view (`ViewportPointToRay`), so it works for orthographic cameras too; v4 cast every ray from the camera position.
+
+### Fixed
+
+- `CalculateFrustumPoints` with midpoints used the already-overwritten first point for the last midpoint.
+- `CanvasToWorldPosition` returned the camera position for every input on a perspective camera (viewport z = 0).
+- `GetFrustumSize` is correct for physical cameras with any gate fit; the `fieldOfView` × `aspect` formula isn't (verified: gate fit None, Horizontal and Fill give a different width).
+- `Transform.Local(offset, angles)` rotated the offset by `angles - localEulerAngles`, so `angles = 0` on a turned object rotated it backwards; it scaled by `localScale`. `OffsetPosition` rotates by `angles` only and scales by `lossyScale`.
+- `GetComponentInChildren` with `onlyDirectChildren` skipped the object's own components even with `excludeSelf = false`, and allocated an array per child; `GetComponentsInChildren` with both flags off returned only the object's own components. Lookups use `TryGetComponent`, which avoids the editor's fake-null `GetComponent` result.
+- `Object.Get<T>()` returned destroyed objects, threw `MissingReferenceException` on destroyed components and `ArgumentException` for a non-component `T` such as `Material`.
+- `Selectable.GetNextActive` never returned when the navigation looped without coming back to the start (A → B → C → B with B and C not interactable); it ignored `CanvasGroup.interactable`.
+- `ColorOverLifetimeModule.SetColors/SetColor` threw `NullReferenceException` in the color modes and turned `TwoGradients` and `RandomColor` into a single gradient.
+- `StateNameToHash` called `HasState` with layer `-1` before checking the layer (it returns false, so an unknown layer was reported as an unknown state).
+- `MaterialExtensions` used `HasProperty`, true for a property of any type, so reading a float property as `int` succeeded with a wrong value.
+- `RectTransform.WorldCorner` rents no array any more.
