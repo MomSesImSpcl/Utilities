@@ -3,7 +3,6 @@ using System;
 using System.Runtime.CompilerServices;
 using Unity.Mathematics;
 using UnityEngine;
-using Math = MomSesImSpcl.Utilities.Math;
 
 namespace MomSesImSpcl.Utilities
 {
@@ -122,7 +121,7 @@ namespace MomSesImSpcl.Utilities
 #if UNITY_EDITOR
             if (_Visualize)
             {
-                Draw.Sphere(_position, _Radius, Color.red, _Duration);
+                DebugDraw.Sphere(_position, _Radius, Color.red, _Duration);
             }
 #endif
             return _position;
@@ -198,7 +197,7 @@ namespace MomSesImSpcl.Utilities
 #if UNITY_EDITOR
             if (_Visualize)
             {
-                Draw.Sphere(_position, _Radius, Color.red, _Duration);
+                DebugDraw.Sphere(_position, _Radius, Color.red, _Duration);
             }
 #endif
             return _position;
@@ -256,7 +255,7 @@ namespace MomSesImSpcl.Utilities
         [MethodImpl(MethodImplOptions.AggressiveInlining)] 
         public static Vector3 SignedEulerAngles(this Transform _Transform)
         {
-            return Math.UnsignedToSignedAngle(_Transform.eulerAngles);
+            return MathUtility.ToSignedAngles(_Transform.eulerAngles);
         }
         
         /// <summary>
@@ -267,7 +266,7 @@ namespace MomSesImSpcl.Utilities
         [MethodImpl(MethodImplOptions.AggressiveInlining)] 
         public static Vector3 SignedLocalEulerAngles(this Transform _Transform)
         {
-            return Math.UnsignedToSignedAngle(_Transform.localEulerAngles);
+            return MathUtility.ToSignedAngles(_Transform.localEulerAngles);
         }
 
         /// <summary>

@@ -66,9 +66,9 @@ namespace MomSesImSpcl.Utilities
                 var _direction = _transform.forward;
                 var _radius = Vector3.Distance(_worldOrigin, _target);
                 this.signedAngle = _worldOrigin.ScreenHeadingTo(_target);
-                this.unsignedAngle = Math.SignedToUnsignedAngle(this.signedAngle);
+                this.unsignedAngle = Mathf.Repeat(this.signedAngle, 360f);
                 
-                Draw.Angle(_worldOrigin, _direction, _radius, this.signedAngle, .05f);
+                DebugDraw.Angle(_worldOrigin, _direction, _radius, this.signedAngle, .05f);
             }
         }
         #endregion

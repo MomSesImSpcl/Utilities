@@ -28,7 +28,7 @@ namespace MomSesImSpcl.Utilities
         /// <returns><c>&lt;color=name&gt;</c><paramref name="_Value"/><c>&lt;/color&gt;</c>.</returns>
         public static string Color<T>(this T? _Value, RichTextColor _Color)
         {
-            return $"<color={_Color.GetName()}>{_Value.OrNull()}</color>";
+            return $"<color={_Color.TagName()}>{_Value.OrNull()}</color>";
         }
 
         /// <summary>

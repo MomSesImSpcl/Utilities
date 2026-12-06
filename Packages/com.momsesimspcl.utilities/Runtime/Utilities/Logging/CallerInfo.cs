@@ -4,89 +4,79 @@ using System.Runtime.CompilerServices;
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Contains information about the caller of a member, including file path, member name, and line number.
+    /// Where a call came from: source file, member and line, filled in by the compiler. <br/>
+    /// <i>Capturing allocates nothing; the text is built only when <see cref="ToString()"/> is called.</i>
     /// </summary>
-    public sealed class CallerInfo
+    public readonly struct CallerInfo
     {
-        #region Fields
-        /// <summary>
-        /// Holds the caller information as a formatted string, including file path, member name, and line number.
-        /// </summary>
-        private readonly string callerInfo;
-        #endregion
-
         #region Properties
         /// <summary>
-        /// Absolute filepath from where this <see cref="CallerInfo"/> <see cref="object"/> was created.
+        /// The absolute path of the calling source file, as it was on the machine that compiled it.
         /// </summary>
-        public string FilePath { get; private set; }
-        #endregion
-        
-        #region Operators
+        public string FilePath { get; }
+
         /// <summary>
-        /// Defines an implicit conversion from a <see cref="CallerInfo"/> to a string.
+        /// The name of the calling method, property or event.
         /// </summary>
-        /// <param name="_CallerInfo">The instance of <see cref="CallerInfo"/> to be converted.</param>
-        /// <returns>A string representation of the caller information.</returns>
-        public static implicit operator string(CallerInfo _CallerInfo) => _CallerInfo.callerInfo;
+        public string MemberName { get; }
+
+        /// <summary>
+        /// The line of the call in <see cref="FilePath"/>.
+        /// </summary>
+        public int LineNumber { get; }
         #endregion
-        
+
         #region Constructors
         /// <summary>
-        /// <see cref="CallerInfo"/>.
+        /// Creates a <see cref="CallerInfo"/> from its parts.
         /// </summary>
-        /// <param name="_CallerInfo"><see cref="callerInfo"/>.</param>
         /// <param name="_FilePath"><see cref="FilePath"/>.</param>
-        private CallerInfo(string _CallerInfo, string _FilePath)
+        /// <param name="_MemberName"><see cref="MemberName"/>.</param>
+        /// <param name="_LineNumber"><see cref="LineNumber"/>.</param>
+        public CallerInfo(string _FilePath, string _MemberName, int _LineNumber)
         {
-            this.callerInfo = _CallerInfo;
             this.FilePath = _FilePath;
+            this.MemberName = _MemberName;
+            this.LineNumber = _LineNumber;
         }
         #endregion
-        
+
         #region Methods
         /// <summary>
-        /// Retrieves information about the caller of a method, including file path, member name, and line number.
+        /// Captures the caller of this method. <b>Leave every argument out</b>: the compiler fills them in.
         /// </summary>
-        /// <param name="_FilePath">The file path of the source code that calls this method. This is automatically provided by the compiler.</param>
-        /// <param name="_MemberName">The name of the member (method, property, etc.) that calls this method. This is automatically provided by the compiler.</param>
-        /// <param name="_LineNumber">The line number in the source code at which this method is called. This is automatically provided by the compiler.</param>
-        /// <returns>An instance of <see cref="CallerInfo"/> containing the caller information.</returns>
-        public static CallerInfo GetCallerInfo([CallerFilePath] string _FilePath = "", [CallerMemberName] string _MemberName = "", [CallerLineNumber] int _LineNumber = 0)
+        /// <param name="_FilePath">Filled in by the compiler.</param>
+        /// <param name="_MemberName">Filled in by the compiler.</param>
+        /// <param name="_LineNumber">Filled in by the compiler.</param>
+        /// <returns>The caller's <see cref="CallerInfo"/>.</returns>
+        public static CallerInfo Capture([CallerFilePath] string _FilePath = "", [CallerMemberName] string _MemberName = "", [CallerLineNumber] int _LineNumber = 0)
         {
-            return new CallerInfo(FormatCallerInfo(_FilePath, _MemberName, _LineNumber), _FilePath);
+            return new CallerInfo(_FilePath, _MemberName, _LineNumber);
         }
 
         /// <summary>
-        /// Formats caller information into a string that includes the class name, method name, and line number.
-        /// Optionally, formats this string as a clickable hyperlink for use in the Unity editor.
+        /// Formats the caller as <c>File.cs:42 Member</c>; in the editor as a link the Console opens at that line.
         /// </summary>
-        /// <param name="_FilePath">The source file path of the caller.</param>
-        /// <param name="_MemberName">The member name of the caller.</param>
-        /// <param name="_LineNumber">The line number in the source file at which the call was made.</param>
-        /// <param name="_ToHyperlink">Specifies whether to format the string as a clickable hyperlink (only in the Unity editor).</param>
-        /// <returns>A formatted string with the caller's class, member name, and line number. Optionally, a clickable hyperlink in the Unity editor.</returns>
-        public static string FormatCallerInfo(string _FilePath, string _MemberName, int _LineNumber, bool _ToHyperlink = true)
-        {
-            var _class = Path.GetFileNameWithoutExtension(_FilePath);
-            var _callerInfo = $"{_class}.{_MemberName}:{_LineNumber}";
-            
-#if UNITY_EDITOR // Returns a clickable Hyperlink to the file in editor.
-            if (_ToHyperlink)
-            {
-                _callerInfo = _FilePath.ToHyperlink(_callerInfo, _LineNumber);
-            }
-#endif
-            return _callerInfo;
-        }
-
-        /// <summary>
-        /// Returns a string representation of the caller information, including file path, member name, and line number.
-        /// </summary>
-        /// <returns>A string that describes the caller information.</returns>
+        /// <returns>The formatted caller.</returns>
         public override string ToString()
         {
-            return this.callerInfo;
+#if UNITY_EDITOR
+            return this.ToString(true);
+#else
+            return this.ToString(false);
+#endif
+        }
+
+        /// <summary>
+        /// Formats the caller as <c>File.cs:42 Member</c>. <br/>
+        /// <i>Names the file, not the class: the compiler doesn't pass the type, and a file can hold several, partial or nested ones.</i>
+        /// </summary>
+        /// <param name="_Hyperlink">True to wrap the text in an <c>&lt;a href&gt;</c> tag the Unity Console opens at <see cref="LineNumber"/>.</param>
+        /// <returns>The formatted caller.</returns>
+        public string ToString(bool _Hyperlink)
+        {
+            var _text = $"{Path.GetFileName(this.FilePath)}:{this.LineNumber} {this.MemberName}";
+            return _Hyperlink ? this.FilePath.ToHyperlink(_text, this.LineNumber) : _text;
         }
         #endregion
     }

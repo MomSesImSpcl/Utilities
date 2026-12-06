@@ -3,6 +3,7 @@
     "rootNamespace": "MomSesImSpcl.Utilities.Tests",
     "references": [
         "MomSesImSpcl.Utilities",
+        "MomSesImSpcl.Utilities.Editor",
         "Unity.Mathematics",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"

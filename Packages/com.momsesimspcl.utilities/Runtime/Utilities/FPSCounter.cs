@@ -1,64 +1,65 @@
-using System.Runtime.CompilerServices;
-using Unity.Mathematics;
 using UnityEngine;
 
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Utility struct to calculate the current frames per second.
+    /// Smoothed frames per second. <br/>
+    /// <i>Call <see cref="Update"/> once per frame, then read <see cref="Fps"/> or <see cref="RoundedFps"/> as often as needed; reading doesn't change the average.</i> <br/>
+    /// <b>A mutable struct: store it in a field and call <see cref="Update"/> on the field, not on a copy.</b>
     /// </summary>
     public struct FPSCounter
     {
-        #region Constants
-        /// <summary>
-        /// The default smoothing factor.
-        /// </summary>
-        private const float SMOOTING_FACTOR = .1f;
-        #endregion
-        
         #region Fields
         /// <summary>
-        /// Stores the smoothed <see cref="Time.deltaTime"/>, representing the duration of aframe.
+        /// The exponential moving average of the frame time, in seconds; <c>0</c> before the first <see cref="Update"/>.
         /// </summary>
-        private float deltaTime;
+        private float averageDeltaTime;
         #endregion
-        
-        #region Operators
+
+        #region Properties
+        /// <summary>
+        /// The smoothed frames per second; <c>0</c> before the first <see cref="Update"/>.
+        /// </summary>
+        public readonly float Fps => this.averageDeltaTime > 0f ? 1f / this.averageDeltaTime : 0f;
+
+        /// <summary>
+        /// <see cref="Fps"/>, rounded to the nearest whole number.
+        /// </summary>
+        public readonly int RoundedFps => Mathf.RoundToInt(this.Fps);
         #endregion
-        
+
         #region Methods
         /// <summary>
-        /// Calculates the current Frames Per Second.
+        /// Adds one frame to the average. <br/>
+        /// <i>The first frame sets the average directly. Later frames are weighted by their duration, so the smoothing is the same at any frame rate.</i>
         /// </summary>
-        /// <param name="_SmoothingFactor">
-        /// Higher values make the calculation more sensitive to changes, lower values make it more stable over time. <br/>
-        /// <b>Should be between <c>0</c> and <c>1</c>.</b>
-        /// </param>
-        /// <returns>The current Frames Per Second.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public float FloatFPS(float _SmoothingFactor = SMOOTING_FACTOR)
+        /// <param name="_UnscaledDeltaTime">The duration of the frame, usually <see cref="Time.unscaledDeltaTime"/>. Values of <c>0</c> or less are ignored.</param>
+        /// <param name="_SmoothingSeconds">The time constant of the average, in seconds: a change in frame time is about two-thirds reflected after this long.</param>
+        public void Update(float _UnscaledDeltaTime, float _SmoothingSeconds = .5f)
         {
-            return 1 / (this.deltaTime += (Time.unscaledDeltaTime - this.deltaTime) * _SmoothingFactor);
+            if (_UnscaledDeltaTime <= 0f)
+            {
+                return;
+            }
+
+            if (this.averageDeltaTime <= 0f || _SmoothingSeconds <= 0f)
+            {
+                this.averageDeltaTime = _UnscaledDeltaTime;
+                return;
+            }
+
+            var _weight = 1f - Mathf.Exp(-_UnscaledDeltaTime / _SmoothingSeconds);
+            this.averageDeltaTime += (_UnscaledDeltaTime - this.averageDeltaTime) * _weight;
         }
 
         /// <summary>
-        /// Calculates the current Frames Per Second.
+        /// Returns <see cref="RoundedFps"/> as a <see cref="string"/>. <br/>
+        /// <i>Allocates; for a per-frame label, update the text only when <see cref="RoundedFps"/> changes.</i>
         /// </summary>
-        /// <param name="_SmoothingFactor">
-        /// Higher values make the calculation more sensitive to changes, lower values make it more stable over time. <br/>
-        /// <b>Should be between <c>0</c> and <c>1</c>.</b>
-        /// </param>
-        /// <returns>The current Frames Per Second.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public int IntFPS(float _SmoothingFactor = SMOOTING_FACTOR)
+        /// <returns><see cref="RoundedFps"/> as a <see cref="string"/>.</returns>
+        public readonly override string ToString()
         {
-            return (int)math.round(this.FloatFPS(_SmoothingFactor));
-        }
-        
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public override string ToString()
-        {
-            return this.IntFPS().ToString();
+            return this.RoundedFps.ToString();
         }
         #endregion
     }

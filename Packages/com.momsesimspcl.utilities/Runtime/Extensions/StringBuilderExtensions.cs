@@ -28,7 +28,7 @@ namespace MomSesImSpcl.Utilities
         /// <returns><paramref name="_StringBuilder"/>.</returns>
         public static StringBuilder AppendColor(this StringBuilder _StringBuilder, string _Text, RichTextColor _Color)
         {
-            return _StringBuilder.Append("<color=").Append(_Color.GetName()).Append('>').Append(_Text).Append("</color>");
+            return _StringBuilder.Append("<color=").Append(_Color.TagName()).Append('>').Append(_Text).Append("</color>");
         }
 
         /// <summary>
@@ -75,7 +75,7 @@ namespace MomSesImSpcl.Utilities
         /// <returns><paramref name="_StringBuilder"/>.</returns>
         public static StringBuilder Color(this StringBuilder _StringBuilder, RichTextColor _Color, int _Index = 0)
         {
-            return _StringBuilder.Insert(_Index, $"<color={_Color.GetName()}>").Append("</color>");
+            return _StringBuilder.Insert(_Index, $"<color={_Color.TagName()}>").Append("</color>");
         }
 
         /// <summary>

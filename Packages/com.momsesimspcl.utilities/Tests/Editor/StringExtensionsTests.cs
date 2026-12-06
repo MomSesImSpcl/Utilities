@@ -165,7 +165,7 @@ namespace MomSesImSpcl.Utilities.Tests
             Assert.AreEqual("<b>a</b>", "a".Bold());
             Assert.AreEqual("<i>5</i>", 5.Italic());
             Assert.AreEqual("<u>null</u>", _null.Underline());
-            Assert.AreEqual("<color=Red>x</color>", "x".Color(RichTextColor.Red));
+            Assert.AreEqual("<color=red>x</color>", "x".Color(RichTextColor.Red));
             Assert.AreEqual("null", _destroyed.OrNull());
         }
 
@@ -176,8 +176,8 @@ namespace MomSesImSpcl.Utilities.Tests
         public void StringBuilder_AppendsAndWraps()
         {
             var _builder = new StringBuilder("a").AppendBold("b").AppendColor("c", RichTextColor.Blue);
-            Assert.AreEqual("a<b>b</b><color=Blue>c</color>", _builder.ToString());
-            Assert.AreEqual("x<color=Red>y</color>", new StringBuilder("xy").Color(RichTextColor.Red, 1).GetAndClear());
+            Assert.AreEqual("a<b>b</b><color=blue>c</color>", _builder.ToString());
+            Assert.AreEqual("x<color=red>y</color>", new StringBuilder("xy").Color(RichTextColor.Red, 1).GetAndClear());
         }
 
         /// <summary>
@@ -236,6 +236,33 @@ namespace MomSesImSpcl.Utilities.Tests
             Assert.AreEqual("a漢b", "a<ruby>漢<rp>(</rp><rt>kan<rp>)</rp></ruby>b".RemoveRubyText());
             Assert.AreEqual("漢", "<ruby><rb>漢</rb><rtc><rt>kan</rt>x</rtc></ruby>".RemoveRubyText());
             Assert.AreEqual("<rtl>x</rtl> <b>y</b>", "<rtl>x</rtl> <b>y</b>".RemoveRubyText());
+        }
+
+        /// <summary>
+        /// Every <see cref="RichTextColor"/> tag is parsed by Unity UI's legacy <see cref="TextGenerator"/>: the tagged text is as wide as the plain text.
+        /// </summary>
+        [Test]
+        public void RichTextColor_LegacyTextParsesEveryName()
+        {
+            var _settings = new TextGenerationSettings
+            {
+                font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
+                fontSize = 14,
+                richText = true,
+                scaleFactor = 1,
+                color = Color.white,
+                generationExtents = new Vector2(1000, 100),
+                horizontalOverflow = HorizontalWrapMode.Overflow,
+                verticalOverflow = VerticalWrapMode.Overflow
+            };
+            var _generator = new TextGenerator();
+            var _plainWidth = _generator.GetPreferredWidth("x", _settings);
+
+            foreach (var _color in EnumInfo<RichTextColor>.Values)
+            {
+                Assert.AreEqual($"<color={_color.ToString().ToLowerInvariant()}>x</color>", "x".Color(_color));
+                Assert.AreEqual(_plainWidth, _generator.GetPreferredWidth("x".Color(_color), _settings), 0.01f, _color.ToString());
+            }
         }
         #endregion
     }
