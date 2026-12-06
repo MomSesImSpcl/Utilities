@@ -184,3 +184,99 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 - `Vector3Extensions.Get3DLookAtRotation` returned NaN when the direction was parallel to `Vector3.right` and the up vector.
 - `float.Oscillate` negated the value itself when inverted, and shrank the amplitude by the value's size. It now adds an offset within `±Amplitude.x`.
 - `float3.Oscillate` returned NaN without a fade-in (division by a zero duration), and its noise was biased because `snoise` is already `-1` to `1`.
+
+## Collection, string and reflection extensions *(group B PR)*
+
+### Random helpers
+
+`Unity.Mathematics.Random` replaces `UnityEngine.Random` in every random helper. Each helper uses the new `SharedRandom.Instance` (main thread only; `SharedRandom.Reseed(seed)` makes runs repeatable), and each has an overload that takes `ref Random` for deterministic or job code. The helpers that pick several elements now fill a caller-provided `Span<T>` instead of returning a lazy `IEnumerable<T>`, and never change the source.
+
+| v4 | v5 |
+|---|---|
+| `GetRandom(uint amount, bool canContainDuplicates)` (IEnumerable, IList, array) | `GetRandom(Span<T> destination, bool allowDuplicates)`. Fills the whole span. v4 shuffled the caller's list for unique picks. Throws `InvalidOperationException` when there aren't enough unique elements. |
+| `GetRandomAmount(int maxAmount)` (IEnumerable, IList, array) | `int GetRandomAmount(Span<T> destination)`: picks 1 to `min(count, destination.Length)` unique elements, inclusive (v4 never reached the maximum), and returns how many. |
+| `GetWeightedRandom(Func<T,V>, IDictionary<V,uint>, uint amount, bool)` | `GetWeightedRandom(Func<T,K>, IDictionary<K,uint>, Span<T> destination, bool allowDuplicates)`. v4 favoured the element after each weight boundary. |
+| `GetRandom()` on an empty collection | Throws `InvalidOperationException` (v4 threw `ArgumentOutOfRangeException` or `IndexOutOfRangeException`). |
+
+### Renamed
+
+| v4 | v5 | Note |
+|---|---|---|
+| `ClassExtensions`, `StructExtensions` (`Bold`, `Color`, `Italic`, `Underline`, `OrNull`) and the string overloads in `StringExtensions` | `RichTextExtensions` | One unconstrained generic set for strings, structs and classes. `OrNull` also returns `"null"` for a destroyed `UnityEngine.Object`. |
+| `StringExtensions.ConvertToTitleCase` | `ToTitleCaseInvariant` | |
+| `StringExtensions.GetCommonCharacters` | `CommonPrefix` | |
+| `StringExtensions.TrimStart(int maxAmount, char)` | `TrimStartMax` | Avoids the clash with `string.TrimStart`. |
+| `IEnumerableExtensions.Take(params int[])` | `ElementsAt` | Avoids the clash with LINQ's `Take`. Returns the elements in the order of the indices; throws `ArgumentOutOfRangeException` for an index out of range. |
+| `IEnumerableExtensions.For` | `ForEachWithIndex` | |
+| `IListExtensions.Dequeue` | `RemoveFirst()` | |
+| `IListExtensions.TryDequeue` | `TryRemoveFirst` | |
+| `IListExtensions.Remove(Predicate<T>)` | `RemoveFirst(Predicate<T>)` | Avoids the clash with `ICollection<T>.Remove`. |
+| `IDictionaryExtensions.Count` | `TotalValueLength` | Avoids the clash with LINQ's `Count`. |
+| `DateTimeExtensions.EstimateTime(currentStep, totalSteps, lastUpdate)` | `EstimateRemaining(completedSteps, totalSteps)` | See *Fixed*. Returns `TimeSpan?`: `null` before the first completed step. |
+| `SpanExtension` (file and type) | `SpanExtensions` | |
+| `SpanExtensions.FirstOrDefault` | `TryFirst(..., out T)` | |
+| `TypeExtensions.GetEnumCount(Type)`, `GetEnumValues<T>(Type)` | `EnumInfo<E>.Count`, `EnumInfo<E>.Values` | Cached once per enum; `Values` is a `ReadOnlySpan<E>` without a copy. |
+
+### Removed
+
+| Removed | Use instead |
+|---|---|
+| `QueueExtensions.TryDequeue`, `TryPeek` | The built-in `Queue<T>.TryDequeue` and `TryPeek`. |
+| `AscendingComparer<T>`, `DescendingComparer<T>` (public structs) | `Comparer<T>.Default`; for descending order, `SortDescending()`. |
+| `ArrayExtensions.SortAscending<T>()` and `(start, length)`, `ListExtensions.SortAscending<T>()` | `Array.Sort(array)`, `Array.Sort(array, start, length)`, `list.Sort()`. |
+| `Median` on `IList<T>` and arrays | `IEnumerable` `Median` (see *Changed signatures*). |
+| Array and `IEnumerable` wrappers of `PrettyJson`/`PrintPretty` | The `IList<T>` versions in `PrettyPrintExtensions`; arrays are `IList<T>`. |
+| `StringExtensions.HexToRGB` | `ColorUtility.TryParseHtmlString`. |
+| `StringExtensions.IsEmptyOrWhitespace` | `string.IsNullOrWhiteSpace`. |
+| `ExceptionExtensions.CustomMessage` | `new XException(message, inner)`, or `Exception.Data`. v4 wrote the private `_message` field. |
+| `DirectoryInfoExtensions.DeepCopy(source, target)` without excludes | The merged `DeepCopy(source, target, params string[] exclude)`; call it without excludes. |
+| `TypeExtensions.ImplementsInterface(Type, Type)` | The merged `ImplementsInterface(Type, Type, params Type[])`; call it without type arguments. |
+
+### Changed signatures
+
+| v4 | v5 |
+|---|---|
+| `decimal Median<T>(bool sort)` | `double Median()` for `int`, `long` and `double`, `float Median()` for `float`. Sorts a pooled copy; the input is never changed. Throws `InvalidOperationException` when empty. |
+| `ExtractAfter`/`ExtractBefore` (two overloads each, `int length` and `bool rightToLeft` in different orders) | One each: `(pattern, uint occurrence = 1, bool rightToLeft = false, int length = 0)`. |
+| `ExtractBetween` (two overloads) | One: `(start, end, uint occurrence = 1, bool rightToLeft = false)`. Each pattern keeps its own alternation, and the content may span line breaks. |
+| `RemoveCharacters(IEnumerable<char>, StringComparison)`, `RemoveCharacters(StringComparison, params char[])` | `RemoveCharacters(ReadOnlySpan<char>)`; a string converts to it. |
+| `RemoveStrings(string[], StringComparison)` | `RemoveStrings(IEnumerable<string>, StringComparison)` |
+| `ReplaceLast(old, new)` | `ReplaceLast(old, new, StringComparison = Ordinal)` |
+| `ToHyperlink(object? content, int? line)` | `ToHyperlink(string? content, int? line)` |
+| `ArrayExtensions.SortAscending/SortDescending(Func<T,V>)` and `ListExtensions` equivalents | Same, with the key type parameter named `K`. |
+| `ICollectionExtensions.Populate<T,N>(N count, Func<T>)` | `Populate<T>(int count, Func<T>)`; throws `ArgumentOutOfRangeException` for a negative count. |
+| `ObjectPool<T>.PreloadAsync(prefab, count, parent, position, rotation)` returning a `Task`, for `MonoBehaviour`s | `IObjectPool<T>.PreloadAsync(prefab, count, parent, position, rotation, CancellationToken = default)` returning an `Awaitable`, for any `Component`. |
+| `GetPointer<T>(ref T, string) where T : unmanaged` | `where T : struct` |
+| `GetPointer<T>(ref T, FieldInfo)`, `GetPointer<T>(T, FieldInfo)` returning `IntPtr` | Return `void*`. The class overloads take `out ulong gcHandle`: the object stays pinned until you pass it to `UnsafeUtility.ReleaseGCObject`. New `GetPointer<T>(T, string, out ulong)`. |
+| `SetFieldValue`/`SetPropertyValue<T,V>(this T, ...)` | `where T : class`, plus new `this ref T` overloads `where T : struct` that change the caller's variable. |
+| `UnsafeAs<T>(this object)` | `where T : class` |
+| `GetFieldValue`/`GetPropertyValue<V>` | Return `V?`. |
+
+### Changed behaviour
+
+- `TryGet` (arrays, `IList<T>`) returns false for a negative index instead of throwing, and true for a valid index that holds `null` or `default`.
+- `IListExtensions.Move(T item, int newIndex)` returns `bool`: false, with the list unchanged, when the item isn't in it. v4 inserted it.
+- `SortDescending` sorts `null` last.
+- `PreloadAsync` releases objects the pool didn't create: `ObjectPool<T>.CountAll` doesn't include them, so `CountActive` goes negative, and copies beyond `maxSize` are destroyed.
+- `StringExtensions.ToRelativePath` accepts either separator and throws `ArgumentException` when the folder isn't in the path. It also works off the main thread in the editor.
+- `RemoveSpecialCharacters` keeps non-ASCII letters and digits (`ä`, `日`); `RemoveNonDigits` keeps only ASCII `0` to `9`.
+- `RemoveWhitespaces` removes every `char.IsWhiteSpace` character (tabs, line breaks, non-breaking spaces), not only `' '`.
+- `RemoveRichText` also removes TextMesh Pro tags (`<s>`, `<size=…>`, `<#FFF>` and more) and keeps tags it doesn't know.
+- `CamelCaseSpacing` keeps acronyms together (`maxHTTPRetries` gives `max HTTP Retries`).
+- `EnumExtensions.ToSByte` … `ToULong` throw `ArgumentException` on a size mismatch in every build, not only in the editor. `GetName` caches the names and no longer boxes.
+- `GetFieldValue`/`GetPropertyValue` return `null` for a `null` member value; v4 threw `NullReferenceException`.
+- `SetFieldValue`/`SetPropertyValue` no longer log when the member is missing; they return false. The reflection helpers cache member lookups.
+- `ImplementsInterface` throws `ArgumentException` when the second type isn't an interface (v4 also returned true for base classes), finds closed generic interfaces such as `IList<int>`, and with no type arguments accepts any (v4 threw).
+- `GetMemberName` unwraps conversions, so `_x => (object)_x.Health` works.
+- `DeepCopy` skips a target inside the source, compares exclude paths case-insensitively on Windows and macOS, resolves relative excludes against the source, doesn't follow symbolic links or junctions, and throws `ArgumentException` when source and target are the same.
+- `PrettyJson` writes a JSON array (`[` … `]`), escapes quotes, backslashes and control characters, and writes numbers and booleans unquoted and collections as arrays.
+- `PrintPretty(_AddNewLineAtEnd: false)` separates the lines and leaves out only the final line break; v4 joined every element into one line. An entry that isn't a member access is named after its expression instead of throwing.
+
+### Fixed
+
+- `NthIndexOfLast` threw after a match at index 0.
+- `GetPointer` returned a pointer from inside a `fixed` block, used marshaled instead of managed field offsets, and used Reflection.Emit, which fails under IL2CPP. It is now built on `UnsafeUtility`.
+- `SetFieldValue`/`SetPropertyValue` on a struct changed a boxed copy and returned true; on a read-only auto-property of an instance they threw `TargetException`.
+- `EstimateTime` counted the time since the last update twice, divided by one step too many, and overflowed when the current step passed the total.
+- `DeepCopy` recursed until the path was too long when the target was inside the source.
+- `PrettyJson`/`PrintPretty` compiled every entry once per element and built the text with `string +=`; they now compile each entry once and use a `StringBuilder`.
