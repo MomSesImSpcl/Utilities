@@ -352,11 +352,11 @@ namespace MomSesImSpcl.Utilities
                         _ProgressCallback?.Invoke(++_iterationCount);
                     }
 
-                    _ticks.SortAscending();
-                    _memoryAllocations.SortAscending();
+                    Array.Sort(_ticks);
+                    Array.Sort(_memoryAllocations);
 
-                    var _medianTicks = _ticks.Median(false);
-                    var _medianMemoryAllocations = _memoryAllocations.Median(false);
+                    var _medianTicks = (decimal)_ticks.Median();
+                    var _medianMemoryAllocations = (decimal)_memoryAllocations.Median();
                     var _medianTime = GetAppropriateTimeResolution(_medianTicks, Stopwatch.Frequency, out var _medianTimeResolution);
                     var _mediaMemory = GetAppropriateMemoryUnit(_medianMemoryAllocations, out var _medianMemoryUnit);
                     var _medianOutputString = GetOutputString(_medianTime, _medianTimeResolution, _mediaMemory, _medianMemoryUnit);

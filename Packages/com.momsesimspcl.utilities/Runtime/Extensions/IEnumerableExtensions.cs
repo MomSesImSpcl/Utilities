@@ -1,139 +1,164 @@
 #nullable enable
 using System;
-using System.Collections;
+using System.Buffers;
 using System.Collections.Generic;
-using System.Linq;
-using System.Linq.Expressions;
+using UnityEngine.Pool;
+using Random = Unity.Mathematics.Random;
 
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Contains extension methods for <see cref="IEnumerable{T}"/>
+    /// Contains extension methods for <see cref="IEnumerable{T}"/>. <br/>
+    /// <i>An <see cref="IEnumerable{T}"/> receiver boxes the enumerator of a struct-enumerable collection (one allocation per call). The random helpers without a <see cref="Random"/> parameter use <see cref="SharedRandom"/> and are main-thread only.</i>
     /// </summary>
     // ReSharper disable once InconsistentNaming
     public static class IEnumerableExtensions
     {
         #region Methods
         /// <summary>
-        /// Returns a sequence that contains all elements from this <see cref="IEnumerable{T}"/> except the specified match element.
+        /// Returns the elements at the given positions, in the order of <paramref name="_Indices"/>; an index may appear more than once.
         /// </summary>
-        /// <param name="_IEnumerable">The <see cref="IEnumerable{T}"/> to search on.</param>
-        /// <param name="_Match">The element to exclude from the sequence.</param>
-        /// <typeparam name="T">The <see cref="Type"/> of elements in the sequence.</typeparam>
-        /// <returns>An <see cref="IEnumerable{T}"/> that excludes the specified element.</returns>
+        /// <param name="_IEnumerable">The sequence to read.</param>
+        /// <param name="_Indices">The zero-based positions to return.</param>
+        /// <typeparam name="T">The element type.</typeparam>
+        /// <returns>One element per index.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">When an index is negative or past the end.</exception>
+        public static T[] ElementsAt<T>(this IEnumerable<T> _IEnumerable, params int[] _Indices)
+        {
+            if (_IEnumerable is IList<T> _list)
+            {
+                return ElementsAt(_list, _Indices);
+            }
+
+            using (ListPool<T>.Get(out var _buffer))
+            {
+                _buffer.AddRange(_IEnumerable);
+                return ElementsAt(_buffer, _Indices);
+            }
+        }
+
+        /// <summary>
+        /// Returns the elements of <paramref name="_IList"/> at the given positions.
+        /// </summary>
+        /// <param name="_IList">The list to read.</param>
+        /// <param name="_Indices">The zero-based positions to return.</param>
+        /// <typeparam name="T">The element type.</typeparam>
+        /// <returns>One element per index.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">When an index is negative or past the end.</exception>
+        private static T[] ElementsAt<T>(IList<T> _IList, int[] _Indices)
+        {
+            var _elements = new T[_Indices.Length];
+
+            for (var _i = 0; _i < _Indices.Length; _i++)
+            {
+                if ((uint)_Indices[_i] >= (uint)_IList.Count)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(_Indices), _Indices[_i], $"The sequence has {_IList.Count} elements.");
+                }
+
+                _elements[_i] = _IList[_Indices[_i]];
+            }
+
+            return _elements;
+        }
+
+        /// <summary>
+        /// Lazily returns every element that isn't equal to <paramref name="_Match"/>, by <see cref="EqualityComparer{T}.Default"/>.
+        /// </summary>
+        /// <param name="_IEnumerable">The sequence to filter.</param>
+        /// <param name="_Match">The value to leave out.</param>
+        /// <typeparam name="T">The element type.</typeparam>
+        /// <returns>The elements not equal to <paramref name="_Match"/>.</returns>
         public static IEnumerable<T> Exclude<T>(this IEnumerable<T> _IEnumerable, T _Match)
         {
-            using var _enumerator = _IEnumerable.GetEnumerator();
-
-            while (_enumerator.MoveNext())
+            foreach (var _element in _IEnumerable)
             {
-                var _current = _enumerator.Current;
-                
-                if (!EqualityComparer<T>.Default.Equals(_current, _Match))
+                if (!EqualityComparer<T>.Default.Equals(_element, _Match))
                 {
-                    yield return _current;
+                    yield return _element;
                 }
             }
         }
-        
+
         /// <summary>
-        /// Searches for an element that matches the conditions defined by the specified predicate, and returns the zero-based index of the first occurrence.
+        /// Returns the position of the first element that matches <paramref name="_Match"/>. <br/>
+        /// <i><see cref="List{T}.FindIndex(Predicate{T})"/> and <see cref="Array.FindIndex{T}(T[], Predicate{T})"/> avoid the enumerator.</i>
         /// </summary>
-        /// <param name="_IEnumerable">The <see cref="IEnumerable{T}"/> to search on.</param>
-        /// <param name="_Match">The condition to search for</param>
-        /// <typeparam name="T">The <see cref="Type"/> of elements in the sequence.</typeparam>
-        /// <returns>The zero-based index of the first occurrence of an element that matches the conditions defined by match, if found; otherwise, -1</returns>
+        /// <param name="_IEnumerable">The sequence to search.</param>
+        /// <param name="_Match">Returns true for the element to find.</param>
+        /// <typeparam name="T">The element type.</typeparam>
+        /// <returns>The zero-based position, or <c>-1</c> when nothing matches.</returns>
         public static int FindIndex<T>(this IEnumerable<T> _IEnumerable, Predicate<T> _Match)
         {
-            var _count = 0;
-            using var _enumerator = _IEnumerable.GetEnumerator();
-            
-            while (_enumerator.MoveNext())
+            var _index = 0;
+
+            foreach (var _element in _IEnumerable)
             {
-                if (_Match(_enumerator.Current))
+                if (_Match(_element))
                 {
-                    return _count;
+                    return _index;
                 }
-            
-                _count++;
+
+                _index++;
             }
-            
+
             return -1;
         }
 
         /// <summary>
-        /// Searches for an element that matches the conditions defined by the specified predicate, and returns the zero-based index of the first occurrence.
+        /// Returns the position of the first element that matches <paramref name="_Match"/>, passing <paramref name="_Item"/> along, so a static lambda needs no closure.
         /// </summary>
-        /// <param name="_IEnumerable">The <see cref="IEnumerable{T}"/> to search on.</param>
-        /// <param name="_Item">The item that is being searched for.</param>
-        /// <param name="_Match">The condition to search for.</param>
-        /// <typeparam name="T">The <see cref="Type"/> of the collection.</typeparam>
-        /// <typeparam name="U">The <see cref="Type"/> of the condition to search for.</typeparam>
-        /// <returns>The zero-based index of the first occurrence of an element that matches the conditions defined by match, if found; otherwise, -1.</returns>
-        public static int FindIndex<T,U>(this IEnumerable<T> _IEnumerable, U _Item, Func<T,U,bool> _Match)
+        /// <param name="_IEnumerable">The sequence to search.</param>
+        /// <param name="_Item">Passed to <paramref name="_Match"/> with every element.</param>
+        /// <param name="_Match">Returns true for the element to find.</param>
+        /// <typeparam name="T">The element type.</typeparam>
+        /// <typeparam name="U">The type of <paramref name="_Item"/>.</typeparam>
+        /// <returns>The zero-based position, or <c>-1</c> when nothing matches.</returns>
+        public static int FindIndex<T, U>(this IEnumerable<T> _IEnumerable, U _Item, Func<T, U, bool> _Match)
         {
-            var _count = 0;
-            using var _enumerator = _IEnumerable.GetEnumerator();
-            
-            while (_enumerator.MoveNext())
+            var _index = 0;
+
+            foreach (var _element in _IEnumerable)
             {
-                if (_Match(_enumerator.Current, _Item))
+                if (_Match(_element, _Item))
                 {
-                    return _count;
+                    return _index;
                 }
-            
-                _count++;
+
+                _index++;
             }
-            
+
             return -1;
         }
-        
+
         /// <summary>
-        /// Searches for an element that matches the conditions defined by the specified predicate and returns the first occurrence within the entire enumerable or the provided default value if no match is found.
+        /// Returns the first element that matches <paramref name="_Match"/>, or <paramref name="_DefaultValue"/>.
         /// </summary>
-        /// <param name="_IEnumerable">The <see cref="IEnumerable{T}"/> to search on.</param>
-        /// <param name="_Match">The predicate to match elements against.</param>
-        /// <param name="_DefaultValue">The default value to return if no match is found.</param>
-        /// <typeparam name="T">The type of elements in the enumerable.</typeparam>
-        /// <returns>The first occurrence of an element that matches the conditions defined by the predicate, or the default value if no match is found.</returns>
+        /// <param name="_IEnumerable">The sequence to search.</param>
+        /// <param name="_Match">Returns true for the element to find.</param>
+        /// <param name="_DefaultValue">Returned when nothing matches.</param>
+        /// <typeparam name="T">The element type.</typeparam>
+        /// <returns>The first matching element, or <paramref name="_DefaultValue"/>.</returns>
         public static T? FirstOrDefault<T>(this IEnumerable<T> _IEnumerable, Predicate<T> _Match, T? _DefaultValue)
         {
-            using var _enumerator = _IEnumerable.GetEnumerator();
-            
-            while (_enumerator.MoveNext())
+            foreach (var _element in _IEnumerable)
             {
-                if (_Match(_enumerator.Current))
+                if (_Match(_element))
                 {
-                    return _enumerator.Current;
+                    return _element;
                 }
             }
-            
+
             return _DefaultValue;
         }
-        
-        /// <summary>
-        /// Iterates over each element in the <see cref="IEnumerable"/> and executes the provided <see cref="Action{T}"/>.
-        /// </summary>
-        /// <param name="_IEnumerable">The <see cref="IEnumerable{T}"/> to iterate over.</param>
-        /// <param name="_Action">The <see cref="Action{T}"/> to perform + the current index of the element in the <see cref="IEnumerable{T}"/>.</param>
-        /// <typeparam name="T">The <see cref="Type"/> of the <see cref="IEnumerable{T}"/>.</typeparam>
-        public static void For<T>(this IEnumerable<T> _IEnumerable, Action<T,int> _Action)
-        {
-            using var _enumerator = _IEnumerable.GetEnumerator();
-
-            var _index = 0;
-            while (_enumerator.MoveNext())
-            {
-                _Action(_enumerator.Current, _index++);
-            }
-        }
 
         /// <summary>
-        /// Iterates over each element in the <see cref="IEnumerable"/> and executes the provided <see cref="Action{T}"/>.
+        /// Calls <paramref name="_Action"/> for every element. <br/>
+        /// <i>For a <see cref="List{T}"/>, its own <see cref="List{T}.ForEach"/> is used instead.</i>
         /// </summary>
-        /// <param name="_IEnumerable">The <see cref="IEnumerable{T}"/> to iterate over.</param>
-        /// <param name="_Action">The <see cref="Action{T}"/> to perform.</param>
-        /// <typeparam name="T">The <see cref="Type"/> of the <see cref="IEnumerable{T}"/>.</typeparam>
+        /// <param name="_IEnumerable">The sequence to walk.</param>
+        /// <param name="_Action">Called with every element.</param>
+        /// <typeparam name="T">The element type.</typeparam>
         public static void ForEach<T>(this IEnumerable<T> _IEnumerable, Action<T> _Action)
         {
             foreach (var _element in _IEnumerable)
@@ -141,237 +166,323 @@ namespace MomSesImSpcl.Utilities
                 _Action(_element);
             }
         }
-        
+
         /// <summary>
-        /// Returns a random element from the specified enumerable.
+        /// Calls <paramref name="_Action"/> for every element with its zero-based position.
         /// </summary>
-        /// <param name="_IEnumerable">The <see cref="IEnumerable{T}"/> to select a random element from.</param>
-        /// <typeparam name="T">The type of the elements in the enumerable.</typeparam>
-        /// <returns>A randomly selected element from the enumerable.</returns>
+        /// <param name="_IEnumerable">The sequence to walk.</param>
+        /// <param name="_Action">Called with every element and its position.</param>
+        /// <typeparam name="T">The element type.</typeparam>
+        public static void ForEachWithIndex<T>(this IEnumerable<T> _IEnumerable, Action<T, int> _Action)
+        {
+            var _index = 0;
+
+            foreach (var _element in _IEnumerable)
+            {
+                _Action(_element, _index++);
+            }
+        }
+
+        /// <summary>
+        /// Returns a random element, using <see cref="SharedRandom"/>.
+        /// </summary>
+        /// <param name="_IEnumerable">The sequence to pick from.</param>
+        /// <typeparam name="T">The element type.</typeparam>
+        /// <returns>A random element.</returns>
+        /// <exception cref="InvalidOperationException">When the sequence is empty.</exception>
         public static T GetRandom<T>(this IEnumerable<T> _IEnumerable)
         {
-            return _IEnumerable.ToArray().GetRandom();
+            return _IEnumerable.GetRandom(ref SharedRandom.Instance);
         }
-        
+
         /// <summary>
-        /// Returns random elements from the given enumerable.
+        /// Returns a random element. <br/>
+        /// <i>An <see cref="IList{T}"/> is indexed directly; any other sequence is walked once with reservoir sampling (no copy).</i>
         /// </summary>
-        /// <param name="_IEnumerable">The <see cref="IEnumerable{T}"/> to select random elements from.</param>
-        /// <param name="_Amount">The number of elements to return.</param>
-        /// <param name="_CanContainDuplicates">
-        /// Set to <c>false</c> to only return unique elements. <br/>
-        /// <b>The given <see cref="IEnumerable{T}"/> must contain at least as many elements as the requested amount.</b>
-        /// </param>
-        /// <typeparam name="T">The type of the elements in the enumerable.</typeparam>
-        /// <returns>Randomly selected elements from the enumerable.</returns>
-        /// <exception cref="ArgumentException">Thrown if the enumerable does not contain enough unique elements.</exception>
-        public static IEnumerable<T> GetRandom<T>(this IEnumerable<T> _IEnumerable, uint _Amount, bool _CanContainDuplicates)
+        /// <param name="_IEnumerable">The sequence to pick from.</param>
+        /// <param name="_Random">The <see cref="Random"/> to draw from; its state advances.</param>
+        /// <typeparam name="T">The element type.</typeparam>
+        /// <returns>A random element.</returns>
+        /// <exception cref="InvalidOperationException">When the sequence is empty.</exception>
+        public static T GetRandom<T>(this IEnumerable<T> _IEnumerable, ref Random _Random)
         {
-            foreach (var _element in _IEnumerable.ToArray().GetRandom(_Amount, _CanContainDuplicates))
+            if (_IEnumerable is IList<T> _list)
             {
-                yield return _element;
-            }
-        }
-        
-        /// <summary>
-        /// Returns a weighted random selection of elements from this <see cref="IEnumerable{T}"/>.
-        /// </summary>
-        /// <param name="_IEnumerable">The enumerable from which to select the elements.</param>
-        /// <param name="_Value">The that determines the weight factor.</param>
-        /// <param name="_Weights">
-        /// Maps every possible <c>_Value</c> to its corresponding weight. <br/>
-        /// <i>Values with a higher weight factor will be more frequent in the returned collection.</i>
-        /// </param>
-        /// <param name="_Amount">The number of elements to select.</param>
-        /// <param name="_CanContainDuplicates"><c>true</c> if the same element can be selected multiple times, <c>false</c> if each returned element should be unique.</param>
-        /// <typeparam name="T">The <see cref="Type"/> of the elements in the <see cref="IEnumerable{T}"/>.</typeparam>
-        /// <typeparam name="V">The <see cref="Type"/> of the weighting key (<c>_Value</c>) used to look up the weights in the <c>_Weights</c> <see cref="IDictionary{TKey,TValue}"/>.</typeparam>
-        /// <returns>A <see cref="IEnumerable{T}"/> of randomly selected elements of type, weighted by their associated weights.</returns>
-        /// <exception cref="ArgumentException"> <br/>
-        /// -If the given <c>_Weights</c> <see cref="IDictionary{TKey,TValue}"/> has no weight value that is greater than <c>0</c>. <br/>
-        /// -If <paramref name="_CanContainDuplicates"/> is <c>false</c> and there are fewer unique elements with positive weights than <paramref name="_Amount"/>.
-        /// </exception>
-        public static IEnumerable<T> GetWeightedRandom<T,V>(this IEnumerable<T> _IEnumerable, Func<T,V> _Value, IDictionary<V,uint> _Weights, uint _Amount, bool _CanContainDuplicates)
-        {
-            var _weightedElements = _IEnumerable.Select(_Element => new
-            {
-                Element = _Element,
-                Weight = _Weights.TryGetValue(_Value(_Element), out var _weight) ? _weight : 0
-                
-            }).Where(_WeightedElement => _WeightedElement.Weight > 0).ToList();
-            
-            if (_weightedElements.Count == 0)
-            {
-                throw new ArgumentException("No elements with positive weight found.");
+                return _list.GetRandom(ref _Random);
             }
 
-            if (!_CanContainDuplicates && _weightedElements.Count < _Amount)
-            {
-                throw new ArgumentException($"Not enough unique elements. Required: {_Amount}, Found: {_weightedElements.Count}");
-            }
+            var _count = 0;
+            var _picked = default(T);
 
-            var _random = new Random();
-            
-            if (_CanContainDuplicates)
+            foreach (var _element in _IEnumerable)
             {
-                ulong _totalWeight = 0;
-                var _cumulativeWeights = new ulong[_weightedElements.Count];
-    
-                // ReSharper disable once InconsistentNaming
-                for (var i = 0; i < _weightedElements.Count; i++)
+                if (_Random.NextInt(++_count) == 0)
                 {
-                    _totalWeight += _weightedElements[i].Weight;
-                    _cumulativeWeights[i] = _totalWeight;
+                    _picked = _element;
                 }
-            
-                // ReSharper disable once InconsistentNaming
-                for (var i = 0; i < _Amount; i++)
-                {
-                    var _randomNumber = (ulong)(_random.NextDouble() * _totalWeight);
-                    var _index = Array.BinarySearch(_cumulativeWeights, _randomNumber);
+            }
 
-                    if (_index < 0)
+            IListExtensions.ThrowIfEmpty(_count);
+            return _picked!;
+        }
+
+        /// <summary>
+        /// Fills <paramref name="_Destination"/> with random elements, using <see cref="SharedRandom"/>. See <see cref="IListExtensions.GetRandom{T}(IList{T}, Span{T}, bool, ref Random)"/>.
+        /// </summary>
+        /// <param name="_IEnumerable">The sequence to pick from.</param>
+        /// <param name="_Destination">Receives one random element per slot.</param>
+        /// <param name="_AllowDuplicates">True to allow the same element more than once, false to pick each element at most once.</param>
+        /// <typeparam name="T">The element type.</typeparam>
+        /// <exception cref="InvalidOperationException">When the sequence is empty, or has fewer elements than <paramref name="_Destination"/> and <paramref name="_AllowDuplicates"/> is false.</exception>
+        public static void GetRandom<T>(this IEnumerable<T> _IEnumerable, Span<T> _Destination, bool _AllowDuplicates)
+        {
+            _IEnumerable.GetRandom(_Destination, _AllowDuplicates, ref SharedRandom.Instance);
+        }
+
+        /// <summary>
+        /// Fills <paramref name="_Destination"/> with random elements. See <see cref="IListExtensions.GetRandom{T}(IList{T}, Span{T}, bool, ref Random)"/>. <br/>
+        /// <i>A sequence that isn't an <see cref="IList{T}"/> is copied into a pooled list first.</i>
+        /// </summary>
+        /// <param name="_IEnumerable">The sequence to pick from.</param>
+        /// <param name="_Destination">Receives one random element per slot.</param>
+        /// <param name="_AllowDuplicates">True to allow the same element more than once, false to pick each element at most once.</param>
+        /// <param name="_Random">The <see cref="Random"/> to draw from; its state advances.</param>
+        /// <typeparam name="T">The element type.</typeparam>
+        /// <exception cref="InvalidOperationException">When the sequence is empty, or has fewer elements than <paramref name="_Destination"/> and <paramref name="_AllowDuplicates"/> is false.</exception>
+        public static void GetRandom<T>(this IEnumerable<T> _IEnumerable, Span<T> _Destination, bool _AllowDuplicates, ref Random _Random)
+        {
+            if (_IEnumerable is IList<T> _list)
+            {
+                _list.GetRandom(_Destination, _AllowDuplicates, ref _Random);
+                return;
+            }
+
+            using (ListPool<T>.Get(out var _buffer))
+            {
+                _buffer.AddRange(_IEnumerable);
+                _buffer.GetRandom(_Destination, _AllowDuplicates, ref _Random);
+            }
+        }
+
+        /// <summary>
+        /// Picks between <c>1</c> and <paramref name="_Destination"/>.Length unique random elements, using <see cref="SharedRandom"/>. See <see cref="IListExtensions.GetRandomAmount{T}(IList{T}, Span{T}, ref Random)"/>.
+        /// </summary>
+        /// <param name="_IEnumerable">The sequence to pick from.</param>
+        /// <param name="_Destination">Receives the picked elements at its start; its length is the most to pick.</param>
+        /// <typeparam name="T">The element type.</typeparam>
+        /// <returns>How many elements were picked; <c>0</c> when the sequence or <paramref name="_Destination"/> is empty.</returns>
+        public static int GetRandomAmount<T>(this IEnumerable<T> _IEnumerable, Span<T> _Destination)
+        {
+            return _IEnumerable.GetRandomAmount(_Destination, ref SharedRandom.Instance);
+        }
+
+        /// <summary>
+        /// Picks between <c>1</c> and <paramref name="_Destination"/>.Length unique random elements. See <see cref="IListExtensions.GetRandomAmount{T}(IList{T}, Span{T}, ref Random)"/>. <br/>
+        /// <i>A sequence that isn't an <see cref="IList{T}"/> is copied into a pooled list first.</i>
+        /// </summary>
+        /// <param name="_IEnumerable">The sequence to pick from.</param>
+        /// <param name="_Destination">Receives the picked elements at its start; its length is the most to pick.</param>
+        /// <param name="_Random">The <see cref="Random"/> to draw from; its state advances.</param>
+        /// <typeparam name="T">The element type.</typeparam>
+        /// <returns>How many elements were picked; <c>0</c> when the sequence or <paramref name="_Destination"/> is empty.</returns>
+        public static int GetRandomAmount<T>(this IEnumerable<T> _IEnumerable, Span<T> _Destination, ref Random _Random)
+        {
+            if (_IEnumerable is IList<T> _list)
+            {
+                return _list.GetRandomAmount(_Destination, ref _Random);
+            }
+
+            using (ListPool<T>.Get(out var _buffer))
+            {
+                _buffer.AddRange(_IEnumerable);
+                return _buffer.GetRandomAmount(_Destination, ref _Random);
+            }
+        }
+
+        /// <summary>
+        /// Fills <paramref name="_Destination"/> with random elements, each picked with a probability proportional to its weight, using <see cref="SharedRandom"/>.
+        /// </summary>
+        /// <param name="_IEnumerable">The sequence to pick from.</param>
+        /// <param name="_Key">Returns the key under which an element's weight is stored.</param>
+        /// <param name="_Weights">The weight per key; elements whose key is missing or has weight <c>0</c> are never picked.</param>
+        /// <param name="_Destination">Receives one random element per slot.</param>
+        /// <param name="_AllowDuplicates">True to allow the same element more than once, false to pick each element at most once.</param>
+        /// <typeparam name="T">The element type.</typeparam>
+        /// <typeparam name="K">The key type.</typeparam>
+        /// <exception cref="InvalidOperationException">When no element has a positive weight, or too few do and <paramref name="_AllowDuplicates"/> is false.</exception>
+        public static void GetWeightedRandom<T, K>(this IEnumerable<T> _IEnumerable, Func<T, K> _Key, IDictionary<K, uint> _Weights, Span<T> _Destination, bool _AllowDuplicates)
+        {
+            _IEnumerable.GetWeightedRandom(_Key, _Weights, _Destination, _AllowDuplicates, ref SharedRandom.Instance);
+        }
+
+        /// <summary>
+        /// Fills <paramref name="_Destination"/> with random elements, each picked with a probability proportional to its weight. <br/>
+        /// <i>Copies the weighted elements into pooled lists; with duplicates each pick is a binary search, without duplicates a linear scan.</i>
+        /// </summary>
+        /// <param name="_IEnumerable">The sequence to pick from.</param>
+        /// <param name="_Key">Returns the key under which an element's weight is stored.</param>
+        /// <param name="_Weights">The weight per key; elements whose key is missing or has weight <c>0</c> are never picked.</param>
+        /// <param name="_Destination">Receives one random element per slot.</param>
+        /// <param name="_AllowDuplicates">True to allow the same element more than once, false to pick each element at most once.</param>
+        /// <param name="_Random">The <see cref="Random"/> to draw from; its state advances.</param>
+        /// <typeparam name="T">The element type.</typeparam>
+        /// <typeparam name="K">The key type.</typeparam>
+        /// <exception cref="InvalidOperationException">When no element has a positive weight, or too few do and <paramref name="_AllowDuplicates"/> is false.</exception>
+        public static void GetWeightedRandom<T, K>(this IEnumerable<T> _IEnumerable, Func<T, K> _Key, IDictionary<K, uint> _Weights, Span<T> _Destination, bool _AllowDuplicates, ref Random _Random)
+        {
+            using var _elementsHandle = ListPool<T>.Get(out var _elements);
+            using var _weightsHandle = ListPool<ulong>.Get(out var _cumulativeWeights);
+            var _total = 0UL;
+
+            foreach (var _element in _IEnumerable)
+            {
+                if (_Weights.TryGetValue(_Key(_element), out var _weight) && _weight > 0)
+                {
+                    _elements.Add(_element);
+                    _total += _weight;
+                    _cumulativeWeights.Add(_total);
+                }
+            }
+
+            if (_elements.Count == 0)
+            {
+                throw new InvalidOperationException("No element has a positive weight.");
+            }
+
+            if (!_AllowDuplicates && _elements.Count < _Destination.Length)
+            {
+                throw new InvalidOperationException($"{_elements.Count} elements have a positive weight, {_Destination.Length} unique ones were requested.");
+            }
+
+            for (var _i = 0; _i < _Destination.Length; _i++)
+            {
+                var _index = FirstGreaterThan(_cumulativeWeights, NextBelow(_total, ref _Random));
+                _Destination[_i] = _elements[_index];
+
+                if (!_AllowDuplicates)
+                {
+                    var _weight = _cumulativeWeights[_index] - (_index > 0 ? _cumulativeWeights[_index - 1] : 0UL);
+                    _elements.RemoveAt(_index);
+                    _cumulativeWeights.RemoveAt(_index);
+                    _total -= _weight;
+
+                    for (var _j = _index; _j < _cumulativeWeights.Count; _j++)
                     {
-                        _index = ~_index;
+                        _cumulativeWeights[_j] -= _weight;
                     }
-
-                    yield return _weightedElements[_index].Element;
                 }
             }
-            else
+        }
+
+        /// <summary>
+        /// Returns a random value from <c>0</c> to <paramref name="_Max"/> <c>- 1</c>.
+        /// </summary>
+        /// <param name="_Max">The exclusive upper bound; greater than <c>0</c>.</param>
+        /// <param name="_Random">The <see cref="Random"/> to draw from.</param>
+        /// <returns>The random value.</returns>
+        private static ulong NextBelow(ulong _Max, ref Random _Random)
+        {
+            var _value = (ulong)(_Random.NextDouble() * _Max);
+            return _value < _Max ? _value : _Max - 1;
+        }
+
+        /// <summary>
+        /// Binary search for the first cumulative weight greater than <paramref name="_Value"/>, so a value equal to a boundary belongs to the next element.
+        /// </summary>
+        /// <param name="_CumulativeWeights">Ascending running totals.</param>
+        /// <param name="_Value">A value below the last total.</param>
+        /// <returns>The index of the element that owns <paramref name="_Value"/>.</returns>
+        private static int FirstGreaterThan(List<ulong> _CumulativeWeights, ulong _Value)
+        {
+            var _low = 0;
+            var _high = _CumulativeWeights.Count - 1;
+
+            while (_low < _high)
             {
-                var _totalWeight = (ulong)_weightedElements.Sum(_WeightedElement => _WeightedElement.Weight);
-                
-                // ReSharper disable once InconsistentNaming
-                for (var i = 0; i < _Amount; i++)
+                var _middle = (_low + _high) / 2;
+
+                if (_CumulativeWeights[_middle] > _Value)
                 {
-                    var _index = 0;
-                    var _cumulativeWeight = 0UL;
-                    var _randomNumber = (ulong)(_random.NextDouble() * _totalWeight);
-                
-                    for (; _index < _weightedElements.Count; _index++)
-                    {
-                        if ((_cumulativeWeight += _weightedElements[_index].Weight) > _randomNumber)
-                        {
-                            break;
-                        }
-                    }
-                
-                    var _element = _weightedElements[_index].Element;
-                    _totalWeight -= _weightedElements[_index].Weight;
-                    _weightedElements.SwapAndPop(_index);
-                
-                    yield return _element;
+                    _high = _middle;
+                }
+                else
+                {
+                    _low = _middle + 1;
                 }
             }
-        }
-        
-        /// <summary>
-        /// Selects a random subset of elements from the given <see cref="IEnumerable{T}"/>.
-        /// </summary>
-        /// <param name="_IEnumerable">The <see cref="IEnumerable{T}"/> to select from</param>
-        /// <param name="_MaxAmount">The maximum number of elements to select. If 0 or not specified, selects up to the total length of the collection</param>
-        /// <typeparam name="T">The type of elements in the collection</typeparam>
-        /// <returns>A random subset of elements from the original collection</returns>
-        public static IEnumerable<T> GetRandomAmount<T>(this IEnumerable<T> _IEnumerable, int _MaxAmount = 0)
-        {
-            return _IEnumerable.ToArray().GetRandomAmount(_MaxAmount);
+
+            return _low;
         }
 
         /// <summary>
-        /// Returns the median value from a collection of numbers.
+        /// Returns the median: the middle value, or the average of the two middle values for an even count. <br/>
+        /// <i>Sorts a pooled copy; the sequence is not changed.</i>
         /// </summary>
-        /// <param name="_IEnumerable">The <see cref="IEnumerable{T}"/> to get the median of.</param>
-        /// <param name="_Sort">Set this to <c>false</c> if the collection is already sorted.</param>
-        /// <typeparam name="T">Must be a numeric <see cref="Type"/>.</typeparam>
-        /// <returns>The median value as a <see cref="decimal"/>.</returns>
-        public static decimal Median<T>(this IEnumerable<T> _IEnumerable, bool _Sort = true) where T : unmanaged, IFormattable
+        /// <param name="_Values">The values.</param>
+        /// <returns>The median.</returns>
+        /// <exception cref="InvalidOperationException">When the sequence is empty.</exception>
+        public static double Median(this IEnumerable<int> _Values)
         {
-            return _IEnumerable.ToArray().Median(_Sort);
-        }
-        
-        /// <summary>
-        /// Converts an <see cref="IEnumerable{T}"/> to a formatted JSON string with specified indentations and selected properties.
-        /// </summary>
-        /// <param name="_IEnumerable">The enumerable collection to convert to JSON.</param>
-        /// <param name="_Indentations">The number of spaces to use for indentation.</param>
-        /// <param name="_Entries">Expressions specifying the properties to include in the JSON output.</param>
-        /// <typeparam name="T">The type of the elements in the collection.</typeparam>
-        /// <returns>A JSON string representing the collection with formatted entries and specified indentations.</returns>
-        public static string PrettyJson<T>(this IEnumerable<T> _IEnumerable, int _Indentations, params Expression<Func<T, object?>>[] _Entries)
-        {
-            return _IEnumerable.ToArray().PrettyJson(_Indentations, _Entries);
+            return Median(_Values, static (_Left, _Right) => _Left + ((double)_Right - _Left) / 2d);
         }
 
         /// <summary>
-        /// Prints the elements of the enumerable in a formatted, human-readable string.
+        /// Returns the median: the middle value, or the average of the two middle values for an even count. <br/>
+        /// <i>Sorts a pooled copy; the sequence is not changed.</i>
         /// </summary>
-        /// <param name="_IEnumerable">The <see cref="IEnumerable{T}"/> to format and print.</param>
-        /// <param name="_Title">An optional title to use for the formatted output.</param>
-        /// <param name="_Entries">The properties or fields of the elements to include in the formatted output.</param>
-        /// <typeparam name="T">The type of elements in the enumerable.</typeparam>
-        /// <returns>A formatted string representing the elements of the enumerable.</returns>
-        public static string PrintPretty<T>(this IEnumerable<T> _IEnumerable, Expression<Func<T, object?>>? _Title = null, params Expression<Func<T, object?>>[] _Entries)
+        /// <param name="_Values">The values.</param>
+        /// <returns>The median.</returns>
+        /// <exception cref="InvalidOperationException">When the sequence is empty.</exception>
+        public static double Median(this IEnumerable<long> _Values)
         {
-            return PrintPretty(_IEnumerable, true, true, _Title, _Entries);
+            return Median(_Values, static (_Left, _Right) => _Left + ((double)_Right - _Left) / 2d);
         }
 
         /// <summary>
-        /// Generates a formatted string representing the provided collection, with options for including a title and specific entries.
+        /// Returns the median: the middle value, or the average of the two middle values for an even count. <br/>
+        /// <i>Sorts a pooled copy; the sequence is not changed. <see cref="float.NaN"/> sorts before every other value.</i>
         /// </summary>
-        /// <param name="_IEnumerable">The <see cref="IEnumerable{T}"/> to be formatted.</param>
-        /// <param name="_PrintName">A boolean flag indicating if the property names should be included in the output.</param>
-        /// <param name="_Title">An optional expression defining the title for the formatted output.</param>
-        /// <param name="_Entries">Expressions defining the entries to be included in the formatted output.</param>
-        /// <typeparam name="T">The type of elements in the collection.</typeparam>
-        /// <returns>A string representing the formatted output of the collection.</returns>
-        public static string PrintPretty<T>(this IEnumerable<T> _IEnumerable, bool _PrintName, Expression<Func<T, object?>>? _Title = null, params Expression<Func<T, object?>>[] _Entries)
+        /// <param name="_Values">The values.</param>
+        /// <returns>The median.</returns>
+        /// <exception cref="InvalidOperationException">When the sequence is empty.</exception>
+        public static float Median(this IEnumerable<float> _Values)
         {
-            return PrintPretty(_IEnumerable, _PrintName, true, _Title, _Entries);
+            return Median(_Values, static (_Left, _Right) => _Left + (_Right - _Left) / 2f);
         }
 
         /// <summary>
-        /// Formats the elements of the specified collection into a readable string representation.
+        /// Returns the median: the middle value, or the average of the two middle values for an even count. <br/>
+        /// <i>Sorts a pooled copy; the sequence is not changed. <see cref="double.NaN"/> sorts before every other value.</i>
         /// </summary>
-        /// <param name="_IEnumerable">The <see cref="IEnumerable{T}"/> containing the data to format.</param>
-        /// <param name="_PrintName">A boolean flag indicating if the property names should be included in the output.</param>
-        /// <param name="_AddNewLineAtEnd">A boolean flag indicating if a newline should be added at the end of the output.</param>
-        /// <param name="_Title">An expression that selects the title property from the collection's elements.</param>
-        /// <param name="_Entries">An array of expressions that select properties from the collection's elements to include in the output.</param>
-        /// <typeparam name="T">The type of the elements in the collection.</typeparam>
-        /// <returns>A formatted string representation of the collection elements.</returns>
-        public static string PrintPretty<T>(this IEnumerable<T> _IEnumerable, bool _PrintName = true, bool _AddNewLineAtEnd = true, Expression<Func<T, object?>>? _Title = null, params Expression<Func<T, object?>>[] _Entries)
+        /// <param name="_Values">The values.</param>
+        /// <returns>The median.</returns>
+        /// <exception cref="InvalidOperationException">When the sequence is empty.</exception>
+        public static double Median(this IEnumerable<double> _Values)
         {
-            return _IEnumerable.ToArray().PrintPretty(_PrintName, _AddNewLineAtEnd, _Title, _Entries);
+            return Median(_Values, static (_Left, _Right) => _Left + (_Right - _Left) / 2d);
         }
-        
+
         /// <summary>
-        /// Returns the elements at the given <c>_Indices</c> in this <see cref="IEnumerable{T}"/>.
+        /// Sorts a pooled copy of <paramref name="_Values"/> and returns its middle value.
         /// </summary>
-        /// <param name="_IEnumerable">The <see cref="IEnumerable{T}"/> to be filtered.</param>
-        /// <param name="_Indices">The indices of the elements in this <see cref="IEnumerable{T}"/> to return.</param>
-        /// <typeparam name="T">Can be any <see cref="Type"/>.</typeparam>
-        /// <returns>A <see cref="Array"/> containing the elements of this <see cref="IEnumerable{T}"/> at the given <c>_Indices</c>.</returns>
-        public static T[] Take<T>(this IEnumerable<T> _IEnumerable, params int[] _Indices)
+        /// <param name="_Values">The values.</param>
+        /// <param name="_Average">Averages the two middle values for an even count.</param>
+        /// <typeparam name="T">The value type.</typeparam>
+        /// <typeparam name="R">The result type.</typeparam>
+        /// <returns>The median.</returns>
+        /// <exception cref="InvalidOperationException">When the sequence is empty.</exception>
+        private static R Median<T, R>(IEnumerable<T> _Values, Func<T, T, R> _Average) where T : unmanaged, IComparable<T> where R : unmanaged
         {
-            using var _enumerator = _IEnumerable.GetEnumerator();
-            var _array = new T[_Indices.Length];
-            var _enumerableIndex = 0;
-            var _arrayIndex = 0;
-            
-            while (_enumerator.MoveNext())
+            using (ListPool<T>.Get(out var _buffer))
             {
-                if (_Indices.Contains(_enumerableIndex))
-                {
-                    _array[_arrayIndex++] = _enumerator.Current;
-                }
-                
-                _enumerableIndex++;
-            }
+                _buffer.AddRange(_Values);
+                IListExtensions.ThrowIfEmpty(_buffer.Count);
+                _buffer.Sort();
 
-            return _array;
+                var _middle = _buffer.Count / 2;
+                return _buffer.Count % 2 == 0 ? _Average(_buffer[_middle - 1], _buffer[_middle]) : _Average(_buffer[_middle], _buffer[_middle]);
+            }
         }
-        
         #endregion
     }
 }

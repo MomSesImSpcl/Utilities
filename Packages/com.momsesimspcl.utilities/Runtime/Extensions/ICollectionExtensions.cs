@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 
 namespace MomSesImSpcl.Utilities
 {
@@ -12,33 +11,32 @@ namespace MomSesImSpcl.Utilities
     {
         #region Methods
         /// <summary>
-        /// Populates this <see cref="ICollection{T}"/> with elements from the given <c>_Factory</c>-method.
+        /// Adds <paramref name="_Count"/> new elements from <paramref name="_Factory"/>. <br/>
+        /// <i>A <see cref="List{T}"/> grows its capacity once up front.</i>
         /// </summary>
-        /// <param name="_ICollection">The <see cref="ICollection{T}"/> to populate.</param>
-        /// <param name="_Amount">The number of elements to <see cref="ICollection{T}.Add"/> to the <see cref="ICollection{T}"/>.</param>
-        /// <param name="_Factory">Defines how the elements should be created.</param>
-        /// <typeparam name="T">The <see cref="Type"/> of the <see cref="ICollection{T}"/>.</typeparam>
-        /// <typeparam name="N">Must be a numeric <see cref="Type"/> that fits inside a <see cref="uint"/>.</typeparam>
-        /// <returns>The populated <see cref="ICollection{T}"/>.</returns>
-        /// <exception cref="OverflowException">When the given <c>_Amount</c> cannot be converted into a <see cref="uint"/>.</exception>
-        public static ICollection<T> Populate<T,N>(this ICollection<T> _ICollection, N _Amount, Func<T> _Factory) where N : unmanaged, IFormattable
+        /// <param name="_ICollection">The collection to add to.</param>
+        /// <param name="_Count">How many elements to add.</param>
+        /// <param name="_Factory">Called once per element.</param>
+        /// <typeparam name="T">The element type.</typeparam>
+        /// <returns><paramref name="_ICollection"/>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">When <paramref name="_Count"/> is negative.</exception>
+        public static ICollection<T> Populate<T>(this ICollection<T> _ICollection, int _Count, Func<T> _Factory)
         {
-            uint _amount;
-            
-            try
+            if (_Count < 0)
             {
-                _amount = Convert.ToUInt32(_Amount);
+                throw new ArgumentOutOfRangeException(nameof(_Count), _Count, "The count must not be negative.");
             }
-            catch (OverflowException)
+
+            if (_ICollection is List<T> _list && _list.Capacity < _list.Count + _Count)
             {
-                throw new OverflowException($"{nameof(_Amount).Bold()} must be convertible into a {"uint".Bold()}.");
+                _list.Capacity = _list.Count + _Count;
             }
-            
-            for (var _i = 0u; _i < _amount; _i++)
+
+            for (var _i = 0; _i < _Count; _i++)
             {
                 _ICollection.Add(_Factory());
             }
-            
+
             return _ICollection;
         }
         #endregion

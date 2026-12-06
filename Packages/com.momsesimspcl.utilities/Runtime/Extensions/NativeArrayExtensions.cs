@@ -4,25 +4,26 @@ using Unity.Collections;
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Contains extension methods for <see cref="NativeArray{T}"/>
+    /// Contains extension methods for <see cref="NativeArray{T}"/>.
     /// </summary>
     public static class NativeArrayExtensions
     {
         #region Methods
         /// <summary>
-        /// Populates this <see cref="NativeArray{T}"/> with elements from the given <c>_Factory</c>-method.
+        /// Fills every slot with a new value from <paramref name="_Factory"/>. <br/>
+        /// <i>Managed code: the <see cref="Func{TResult}"/> can't run inside Burst-compiled jobs.</i>
         /// </summary>
-        /// <param name="_NativeArray">The <see cref="NativeArray{T}"/> to populate.</param>
-        /// <param name="_Factory">Defines how the elements should be created.</param>
-        /// <typeparam name="T">The <see cref="Type"/> of the <see cref="NativeArray{T}"/>.</typeparam>
+        /// <param name="_NativeArray">The array to fill.</param>
+        /// <param name="_Factory">Called once per slot.</param>
+        /// <typeparam name="T">The element type.</typeparam>
+        /// <returns><paramref name="_NativeArray"/>.</returns>
         public static NativeArray<T> Populate<T>(this NativeArray<T> _NativeArray, Func<T> _Factory) where T : struct
         {
-            // ReSharper disable once InconsistentNaming
-            for (var i = 0; i < _NativeArray.Length; i++)
+            for (var _i = 0; _i < _NativeArray.Length; _i++)
             {
-                _NativeArray[i] = _Factory();
+                _NativeArray[_i] = _Factory();
             }
-            
+
             return _NativeArray;
         }
         #endregion
