@@ -4,7 +4,7 @@ namespace MomSesImSpcl.Utilities
 {
     /// <summary>
     /// Base class for components whose <see cref="GameObject"/> exists only in the editor and in development builds, e.g. debug overlays. <br/>
-    /// <i>The <see cref="GameObject"/> is removed from scenes when a non-development player is built. One instantiated at runtime, e.g. from a prefab, destroys itself in <see cref="Awake"/> instead.</i>
+    /// <i>Destroys its <see cref="GameObject"/> in <see cref="Awake"/> in non-development builds; the object still ships. Not stripped at build time: Unity reuses an unchanged scene from its build cache across Development and non-Development builds.</i>
     /// </summary>
     public class DevelopmentMonoBehaviour : MonoBehaviour
     {

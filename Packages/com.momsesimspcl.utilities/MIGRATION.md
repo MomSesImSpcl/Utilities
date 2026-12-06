@@ -465,7 +465,7 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 
 ### Changed behaviour
 
-- `EditorComponent` (and `InspectorComment`, `AngleFinder`, `TransformViewer`) are removed from scenes at build time; `DevelopmentMonoBehaviour` objects in non-development builds. The runtime `Awake` check stays for objects instantiated at runtime.
+- `EditorComponent` (and `InspectorComment`, `AngleFinder`, `TransformViewer`) are removed from scenes at build time; the runtime `Awake` check stays for objects instantiated at runtime. `DevelopmentMonoBehaviour` still destroys its object in `Awake` in non-development builds (it checks only `Debug.isDebugBuild`, which is true in the editor): Unity's build cache reuses an unchanged scene across Development and non-Development builds, so build-time stripping would be wrong.
 - `Letterbox` sets `Camera.rect` and resets it to the full screen when disabled. The maximum aspect ratio is two `int`s, `maxAspectWidth` and `maxAspectHeight` (was a `SerializedTuple<byte>`, so set it again). Screens narrower than the maximum get the full viewport, as before (there were never top and bottom bars).
 - `CameraHelper.ScreenSizeChanged` clears its subscribers when Play Mode starts, also without a domain reload: subscribe in `OnEnable`.
 - `AngleFinder` measures counter-clockwise from the screen's right, as `Camera.ScreenAngleTo` does; it no longer adds an `InspectorComment`.
