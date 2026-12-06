@@ -255,6 +255,117 @@ namespace MomSesImSpcl.Utilities.Tests
         }
 
         /// <summary>
+        /// Builds <c>root(BoxCollider) → a(BoxCollider) → grandchild(BoxCollider)</c> and <c>root → b(BoxCollider, inactive)</c>.
+        /// </summary>
+        /// <returns>The root and the two children.</returns>
+        private (GameObject Root, GameObject A, GameObject B) CreateHierarchy()
+        {
+            var _root = this.Create(typeof(BoxCollider));
+            var _a = this.Create(typeof(BoxCollider));
+            var _grandchild = this.Create(typeof(BoxCollider));
+            var _b = this.Create(typeof(BoxCollider));
+            _a.transform.SetParent(_root.transform);
+            _grandchild.transform.SetParent(_a.transform);
+            _b.transform.SetParent(_root.transform);
+            _b.SetActive(false);
+            return (_root, _a, _b);
+        }
+
+        /// <summary>
+        /// <see cref="ComponentExtensions.GetComponentInChildren{T}(Component, bool, bool, bool)"/> honours every flag; v4 skipped the object itself with <c>_OnlyDirectChildren</c>.
+        /// </summary>
+        [Test]
+        public void GetComponentInChildren_Flags()
+        {
+            var (_root, _a, _b) = this.CreateHierarchy();
+            var _grandchild = _a.transform.GetChild(0).gameObject;
+
+            Assert.AreSame(_root.GetComponent<BoxCollider>(), _root.GetComponentInChildren<BoxCollider>(false, false, true));
+            Assert.AreSame(_a.GetComponent<BoxCollider>(), _root.GetComponentInChildren<BoxCollider>(false, true, false));
+            Assert.AreSame(_a.GetComponent<BoxCollider>(), _root.transform.GetComponentInChildren<BoxCollider>(false, true, true));
+
+            Object.DestroyImmediate(_a.GetComponent<BoxCollider>());
+
+            Assert.IsNull(_root.GetComponentInChildren<BoxCollider>(false, true, true));
+            Assert.AreSame(_b.GetComponent<BoxCollider>(), _root.GetComponentInChildren<BoxCollider>(true, true, true));
+            Assert.AreSame(_grandchild.GetComponent<BoxCollider>(), _root.GetComponentInChildren<BoxCollider>(false, true, false));
+        }
+
+        /// <summary>
+        /// <see cref="ComponentExtensions.GetComponentsInChildren{T}(Component, bool, bool, bool, List{T})"/> honours every flag; v4 returned only the object's own components with both flags off.
+        /// </summary>
+        [Test]
+        public void GetComponentsInChildren_Flags()
+        {
+            var (_root, _, _) = this.CreateHierarchy();
+            var _results = new List<BoxCollider> { null };
+
+            _root.GetComponentsInChildren(false, false, false, _results);
+            Assert.AreEqual(3, _results.Count);
+            _root.GetComponentsInChildren(true, false, false, _results);
+            Assert.AreEqual(4, _results.Count);
+            _root.GetComponentsInChildren(false, true, false, _results);
+            Assert.AreEqual(2, _results.Count);
+            _root.GetComponentsInChildren(false, false, true, _results);
+            Assert.AreEqual(2, _results.Count);
+            _root.transform.GetComponentsInChildren(true, true, true, _results);
+            Assert.AreEqual(2, _results.Count);
+        }
+
+        /// <summary>
+        /// <see cref="UnityEngineObjectExtensions.TryGet{T}"/> handles destroyed objects and non-component types; v4 returned the destroyed object or threw.
+        /// </summary>
+        [Test]
+        public void TryGet_HandlesDestroyedAndAssets()
+        {
+            var _gameObject = this.Create(typeof(BoxCollider));
+            var _collider = _gameObject.GetComponent<BoxCollider>();
+            var _material = new Material(Shader.Find("Hidden/Internal-Colored"));
+            this.created.Add(_material);
+
+            Assert.IsTrue(_gameObject.TryGet<BoxCollider>(out var _found));
+            Assert.AreSame(_collider, _found);
+            Assert.IsTrue(_collider.TryGet<Transform>(out _));
+            Assert.IsTrue(_material.TryGet<Material>(out _));
+            Assert.IsFalse(_gameObject.TryGet<Material>(out _));
+            Assert.IsFalse(_gameObject.TryGet<Rigidbody>(out _));
+
+            Object.DestroyImmediate(_collider);
+            Assert.IsFalse(((Object)_collider).TryGet<BoxCollider>(out _));
+        }
+
+        /// <summary>
+        /// <see cref="TransformExtensions.OffsetPosition"/> rotates by the given angles only; v4 rotated by the difference to the transform's angles.
+        /// </summary>
+        [Test]
+        public void OffsetPosition_IgnoresOwnRotation()
+        {
+            var _transform = this.Create().transform;
+            _transform.SetPositionAndRotation(new Vector3(1f, 2f, 3f), Quaternion.Euler(0f, 90f, 0f));
+            _transform.localScale = new Vector3(2f, 2f, 2f);
+
+            AssertClose(new Vector3(1f, 2f, 5f), _transform.OffsetPosition(Vector3.forward, Vector3.zero));
+            AssertClose(new Vector3(3f, 2f, 3f), _transform.OffsetPosition(Vector3.forward, new Vector3(0f, 90f, 0f)));
+        }
+
+        /// <summary>
+        /// <see cref="TransformExtensions.TryGetForwardDistanceToHeight"/> fails when level or looking away.
+        /// </summary>
+        [Test]
+        public void TryGetForwardDistanceToHeight_Cases()
+        {
+            var _transform = this.Create().transform;
+            _transform.SetPositionAndRotation(new Vector3(0f, 10f, 0f), Quaternion.Euler(30f, 0f, 0f));
+
+            Assert.IsTrue(_transform.TryGetForwardDistanceToHeight(0f, out var _distance));
+            Assert.AreEqual(20f, _distance, 1e-3f);
+            Assert.IsFalse(_transform.TryGetForwardDistanceToHeight(20f, out _));
+
+            _transform.rotation = Quaternion.identity;
+            Assert.IsFalse(_transform.TryGetForwardDistanceToHeight(0f, out _));
+        }
+
+        /// <summary>
         /// Asserts that two positions are within <c>1e-3</c> of each other.
         /// </summary>
         /// <param name="_Expected">The expected position.</param>
