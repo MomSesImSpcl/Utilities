@@ -8,7 +8,7 @@ Upgrade in this order:
 
 1. **Install.** Unity 6000.6 or newer. Delete `Assets/Plugins/MomSesImSpcl`, then add the package from its git URL (see *Installation*). It needs only `com.unity.mathematics`; remove the hand-set scripting defines (`TMP`, `DOTWEEN`, `FMOD`, …).
 2. **Fix references and namespaces.** Asmdefs reference `MomSesImSpcl.Utilities` (the GUID of v4's `MomSesImSpcl` assembly is kept) and `MomSesImSpcl.Utilities.Editor`. Every `using MomSesImSpcl.*;` becomes `using MomSesImSpcl.Utilities;` or `using MomSesImSpcl.Utilities.Editor;`.
-3. **Fix compile errors** with the tables below. Most are renames (`Math` → `MathUtility`, `MathFx` → `Easing`, `Draw` → `DebugDraw`, `ArrayPoolSlice` → `PooledArray`, …) or removed helpers that the platform already has (`Mathf`, operators, LINQ). Anything that wrapped a third-party package (DOTween, FMOD, UniTask, ZLinq, Netcode, Rewired, …) is gone; see *Removed types*.
+3. **Fix compile errors** with the tables below. Most are renames (`Math` → `MathUtility`, `MathFx` → `Easing`, `Draw` → `DebugDraw`, `ArrayPoolSlice` → `PooledArray`, …) or removed helpers that the platform already has (`Mathf`, operators, LINQ). Most helpers that wrapped a third-party package (DOTween, FMOD, UniTask, ZLinq, Netcode, Rewired, …) are gone (*Removed types*); the few that came back compile only when their plugin is installed (*Third-party integrations*).
 4. **Move serialized data that doesn't carry over by itself.** Everything else loads unchanged.
    - `SerializedDictionary` fields: copy the data into a native `Dictionary` field (*Migrating SerializedDictionary data*).
    - `SelectableEntries`/`ReadonlySelectableEntries` (now `SelectableList<T>`): select the entries again.
@@ -26,6 +26,7 @@ Upgrade in this order:
 | Unity object extensions (`Transform`, `Camera`, `GameObject`, UI, …) | Group C |
 | Components and editor | Group F |
 | Data types | Group D |
+| Third-party integrations (Netcode for GameObjects, …) | Group G |
 
 ## Installation *(PR 1)*
 
@@ -62,7 +63,7 @@ v4's `Math` and `Console` clashed with `System.Math` and `System.Console`; they 
 | `UniTaskExtensions` | UniTask |
 | `ValueEnumerableExtensions` | ZLinq |
 | `ObscuredIntExtensions`, ObscuredXxx support in `AsEnumDrawer` | Anti-Cheat Toolkit |
-| `RpcTargetExtensions` | Netcode for GameObjects |
+| `RpcTargetExtensions` | Netcode for GameObjects. Back since group G (*Third-party integrations*). |
 | `PlatformDetector.Platform.SteamDeck` and its detection | Steamworks.NET |
 | `RuntimeCodeExecutor`, `ICodeGenerator`, the bundled Roslyn, `System.Collections.Immutable`, `System.Reflection.Metadata` and `System.Runtime.CompilerServices.Unsafe` DLLs | Roslyn |
 | `RegexTester`, `Title`, `Rotator`, `Test`, `SerializedSingletonMonoBehaviour<T>` | Odin Inspector |
@@ -566,3 +567,15 @@ Verified here: assets, `JsonUtility` (`{"prices":[{"key":"sword","value":5}]}`),
 - `SerializedTuple.ToString` threw on a `null` item; `SerializedTuple` and `ReadonlySelectableEntry` had `using UnityEditor;` in runtime code, a compile error in player builds.
 - `ShuffleBag` with a chance below 0.005 never succeeded, above 0.995 never failed, and `NaN` passed the range check.
 - `WeightedShuffleBag`: adding a row in the Inspector (weight 0) deleted it; Inspector edits weren't applied until the bag was empty.
+
+## Third-party integrations *(group G PR)*
+
+Each integration is its own assembly that compiles only when its plugin is installed; there is no scripting define to set. Reference the assembly from your asmdef. Integrations that were not brought back are listed in *Removed types*.
+
+| v4 | v5 | Assembly | Compiled when |
+|---|---|---|---|
+| `RpcTargetExtensions.ExcludeServerAndSender(RpcParams, out ulong[], bool, bool)` (`#if NETCODE`) | `RpcTargetExtensions.NotServerAndSender(in RpcParams)` | `MomSesImSpcl.Utilities.Netcode` | `com.unity.netcode.gameobjects` 2.0.0 or newer is installed |
+
+### Changed
+
+- `NotServerAndSender` has no `out ulong[]` and no pool-logging parameters: `RpcTarget.Not` copies the ids, so there is no array to return. It excludes `NetworkManager.ServerClientId` instead of a hard-coded `0`. The result is still a `RpcTargetUse.Temp` target: pass it to the RPC right away, never store or dispose it.
