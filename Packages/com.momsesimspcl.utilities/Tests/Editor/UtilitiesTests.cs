@@ -163,6 +163,15 @@ namespace MomSesImSpcl.Utilities.Tests
             Assert.AreEqual(0L, default(Benchmark).HeapGrowthBytes);
             Assert.IsFalse(default(Benchmark).IsStarted);
         }
+
+        /// <summary>
+        /// <see cref="Editor.EditorConsole.Clear"/> finds Unity's internal <c>UnityEditor.LogEntries.Clear</c> in this Unity version.
+        /// </summary>
+        [Test]
+        public void EditorConsole_Clear_Resolves()
+        {
+            Assert.DoesNotThrow(Editor.EditorConsole.Clear);
+        }
         #endregion
     }
 }
