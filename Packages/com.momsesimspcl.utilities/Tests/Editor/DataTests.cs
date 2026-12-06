@@ -328,6 +328,45 @@ namespace MomSesImSpcl.Utilities.Tests
                 Object.DestroyImmediate(_holder);
             }
         }
+
+        /// <summary>
+        /// <see cref="Optional{T}"/>: unset by default, two unset ones are equal, and an <c>Optional&lt;Vector4&gt;</c> loads v4's <c>Float4Parameter</c> asset data.
+        /// </summary>
+        [Test]
+        public void Optional_Works()
+        {
+            Optional<int> _none = default;
+            Optional<int> _five = 5;
+
+            Assert.IsFalse(_none.HasValue);
+            Assert.Throws<InvalidOperationException>(() => _ = _none.Value);
+            Assert.AreEqual(7, _none.GetValueOrDefault(7));
+            Assert.IsFalse(_none.TryGetValue(out _));
+            Assert.IsTrue(_five.TryGetValue(out var _value) && _value == 5);
+            Assert.AreEqual("None", _none.ToString());
+            Assert.AreEqual("5", _five.ToString());
+            Assert.IsTrue(_none == new Optional<int>());
+            Assert.IsTrue(_five != _none);
+            Assert.IsTrue(new Optional<string>(null!).HasValue);
+
+            const string PATH = "Assets/OptionalTest.asset";
+
+            try
+            {
+                AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<OptionalHolder>(), PATH);
+                AssetDatabase.SaveAssets();
+                var _fullPath = Path.GetFullPath(PATH);
+                var _yaml = File.ReadAllText(_fullPath);
+                File.WriteAllText(_fullPath, _yaml.Substring(0, _yaml.IndexOf("  offset:", StringComparison.Ordinal)) + "  offset:\n    vector4: {x: 1, y: 2, z: 3, w: 4}\n    hasValue: 1\n");
+                AssetDatabase.ImportAsset(PATH, ImportAssetOptions.ForceUpdate);
+
+                Assert.AreEqual(new Vector4(1, 2, 3, 4), AssetDatabase.LoadAssetAtPath<OptionalHolder>(PATH).offset.Value);
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(PATH);
+            }
+        }
         #endregion
 
         #region Types
