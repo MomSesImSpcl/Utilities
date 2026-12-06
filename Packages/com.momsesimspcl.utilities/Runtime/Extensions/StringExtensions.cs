@@ -1,462 +1,237 @@
 #nullable enable
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Linq;
-using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using UnityEngine;
 
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Contains extension methods for <see cref="string"/>.
+    /// Contains extension methods for <see cref="string"/>. <br/>
+    /// <i>The rich-text wrappers (<c>Bold</c>, <c>Color</c>, ...) are in <see cref="RichTextExtensions"/>.</i>
     /// </summary>
     public static class StringExtensions
     {
+        #region Fields
+        /// <summary>
+        /// Finds word boundaries in camel or Pascal case: before an upper-case letter that follows a lower-case letter or digit, and before the last letter of an upper-case run that starts a new word.
+        /// </summary>
+        private static readonly Regex camelCaseBoundary = new(@"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])");
+        /// <summary>
+        /// Matches the opening and closing tags removed by <see cref="RemoveRichText"/>.
+        /// </summary>
+        private static readonly Regex richTextTag = new(@"</?(?:b|i|u|s|sub|sup|mark|size|color|alpha|font|material|quad|sprite|style|link|a|noparse|align|cspace|indent|line-height|line-indent|lowercase|uppercase|smallcaps|mspace|margin|nobr|pos|rotate|voffset|width|gradient)(?:[\s=][^>]*)?/?>|<#[0-9a-fA-F]{3,8}>", RegexOptions.IgnoreCase);
+        /// <summary>
+        /// Matches the HTML ruby markup removed by <see cref="RemoveRubyText"/>.
+        /// </summary>
+        private static readonly Regex rubyMarkup = new("</?ruby.*?>|</?rb>|<rp>.*?</rp>|<rt>.*?</rt>", RegexOptions.Singleline);
+        /// <summary>
+        /// Matches the opening and closing <c>b</c>, <c>i</c>, <c>u</c> and <c>a</c> tags changed by <see cref="EscapeRichText"/>.
+        /// </summary>
+        private static readonly Regex escapableTag = new(@"(</?)([biua])((?:\s+[^>]*?)?(?:>|$))");
+        #endregion
+
         #region Methods
         /// <summary>
-        /// Wraps this <see cref="string"/> in a Rich Text bold tag.
+        /// Inserts a space between the words of a camel- or Pascal-case identifier: <c>"maxHTTPRetries2Go"</c> becomes <c>"max HTTP Retries2 Go"</c>. <br/>
+        /// <i>An upper-case run counts as one word (an acronym); digits stay with the word before them.</i>
         /// </summary>
-        /// <param name="_String">The <see cref="string"/> to wrap.</param>
-        /// <returns>The <see cref="string"/> wrapped in an bold tag.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)] 
-        public static string Bold(this string? _String)
-        {
-            return $"<b>{_String.OrNull()}</b>";
-        }
-        
-        /// <summary>
-        /// Wraps this <see cref="string"/> in a Rich Text color tag.
-        /// </summary>
-        /// <param name="_String">The <see cref="string"/> to wrap.</param>
-        /// <param name="_Color">The <see cref="RichTextColor"/> to display the <see cref="string"/> in.</param>
-        /// <returns>The <see cref="string"/> wrapped in a color tag.</returns>
-        public static string Color(this string? _String, RichTextColor _Color)
-        {
-            return $"<color={_Color.GetName()}>{_String.OrNull()}</color>";
-        }
-        
-        /// <summary>
-        /// Converts the specified string to title case.
-        /// </summary>
-        /// <param name="_String">The <see cref="string"/> to convert.</param>
-        /// <returns>The converted <see cref="string"/> in title case.</returns>
-        public static string ConvertToTitleCase(this string _String)
-        {
-            return CultureInfo.InvariantCulture.TextInfo.ToTitleCase(_String.ToLower());
-        }
-
-        /// <summary>
-        /// Inserts spaces before each uppercase letter in a camelCase string.
-        /// </summary>
-        /// <param name="_String">The camelCase <see cref="string"/> to format.</param>
-        /// <returns>The formatted <see cref="string"/> with spaces before each uppercase letter.</returns>
+        /// <param name="_String">The identifier to split.</param>
+        /// <returns><paramref name="_String"/> with a space at every word boundary.</returns>
         public static string CamelCaseSpacing(this string _String)
         {
-            return new Regex("([a-z])([A-Z])").Replace(_String, "$1 $2");
+            return camelCaseBoundary.Replace(_String, " ");
         }
 
         /// <summary>
-        /// Escapes specific HTML tags in the provided string to avoid parsing them as rich text.
+        /// Returns the longest prefix that every <see cref="string"/> starts with, compared ordinally.
         /// </summary>
-        /// <param name="_String">The <see cref="string"/> containing rich text to escape.</param>
-        /// <returns>The modified <see cref="string"/> with specific HTML tags escaped.</returns>
+        /// <param name="_Strings">The strings to compare.</param>
+        /// <returns>The common prefix; <see cref="string.Empty"/> for an empty sequence.</returns>
+        public static string CommonPrefix(this IEnumerable<string> _Strings)
+        {
+            string? _first = null;
+            var _length = 0;
+
+            foreach (var _string in _Strings)
+            {
+                if (_first is null)
+                {
+                    _first = _string;
+                    _length = _string.Length;
+                    continue;
+                }
+
+                _length = System.Math.Min(_length, _string.Length);
+
+                for (var _i = 0; _i < _length; _i++)
+                {
+                    if (_string[_i] != _first[_i])
+                    {
+                        _length = _i;
+                        break;
+                    }
+                }
+            }
+
+            return _first?[.._length] ?? string.Empty;
+        }
+
+        /// <summary>
+        /// Escapes the <c>b</c>, <c>i</c>, <c>u</c> and <c>a</c> rich-text tags by replacing the tag letter with a Greek look-alike (<c>β</c>, <c>ι</c>, <c>υ</c>, <c>α</c>), so the tags are shown as text. <br/>
+        /// <b>This changes the text: copied text contains the Greek letters.</b>
+        /// </summary>
+        /// <param name="_String">The text whose tags to escape.</param>
+        /// <returns><paramref name="_String"/> with the tag letters replaced.</returns>
         public static string EscapeRichText(this string _String)
         {
-            return Regex.Replace(_String, @"(</?)([biua])((?:\s+[^>]*?)?(?:>|$))", _Match =>
+            return escapableTag.Replace(_String, _Match =>
             {
-                var _prefix = _Match.Groups[1].Value;
-                var _tag = _Match.Groups[2].Value;
-                var _suffix = _Match.Groups[3].Value;
-                
-                var _replacement = _tag switch
+                var _replacement = _Match.Groups[2].Value switch
                 {
                     "b" => "β",
                     "i" => "ι",
                     "u" => "υ",
                     "a" => "α",
-                    _ => _tag
+                    var _tag => _tag
                 };
 
-                return $"{_prefix}{_replacement}{_suffix}";
+                return string.Concat(_Match.Groups[1].Value, _replacement, _Match.Groups[3].Value);
             });
         }
 
         /// <summary>
-        /// Extracts a substring from the specified string that occurs after the specified pattern.
+        /// Returns the text after the <paramref name="_Occurrence"/>th match of a regular expression. <br/>
+        /// <i><paramref name="_Pattern"/> is a regular expression, not literal text (use <see cref="Regex.Escape"/> for literals); a new <see cref="Regex"/> is built per call.</i>
         /// </summary>
-        /// <param name="_String">The <see cref="string"/> to search within.</param>
-        /// <param name="_StartPattern">The <see cref="string"/> pattern to search for.</param>
-        /// <param name="_Length">The length of the substring to extract. If 0, extracts until the end of the string.</param>
-        /// <param name="_Occurence">
-        /// The occurrence of the pattern to look for. <br/>
-        /// <i>Set to &lt; 1 to search for the last occurence.</i>
-        /// </param>
-        /// <param name="_RightToLeft">Determines the search direction. If true, searches from right to left.</param>
-        /// <returns>The extracted substring, or null if the start pattern is not found.</returns>
-        public static string? ExtractAfter(this string _String, string _StartPattern, int _Length = 0, uint _Occurence = 1, bool _RightToLeft = false)
+        /// <param name="_String">The text to search.</param>
+        /// <param name="_Pattern">The regular expression to find.</param>
+        /// <param name="_Occurrence">Which match to use, starting at <c>1</c>; matches don't overlap.</param>
+        /// <param name="_RightToLeft">True to count matches from the end, false to count from the start.</param>
+        /// <param name="_Length">The most characters to return; <c>0</c> returns everything after the match.</param>
+        /// <returns>The text after the match, or <c>null</c> when there are fewer than <paramref name="_Occurrence"/> matches.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">When <paramref name="_Occurrence"/> is <c>0</c>.</exception>
+        public static string? ExtractAfter(this string _String, string _Pattern, uint _Occurrence = 1, bool _RightToLeft = false, int _Length = 0)
         {
-            return _String.ExtractAfter(_StartPattern, _RightToLeft, _Length, _Occurence);
+            if (FindMatch(_String, _Pattern, _Occurrence, _RightToLeft) is not { } _match)
+            {
+                return null;
+            }
+
+            var _start = _match.Index + _match.Length;
+            var _end = _Length > 0 ? System.Math.Min(_start + _Length, _String.Length) : _String.Length;
+
+            return _String[_start.._end];
         }
 
         /// <summary>
-        /// Extracts a substring from the given string that occurs after the specified pattern.
+        /// Returns the text before the <paramref name="_Occurrence"/>th match of a regular expression. <br/>
+        /// <i><paramref name="_Pattern"/> is a regular expression, not literal text (use <see cref="Regex.Escape"/> for literals); a new <see cref="Regex"/> is built per call.</i>
         /// </summary>
-        /// <param name="_Input">The string to search within.</param>
-        /// <param name="_Pattern">The pattern to search for.</param>
-        /// <param name="_RightToLeft">If true, searches from right to left.</param>
-        /// <param name="_Length">The length of the substring to extract. If 0, extracts to the end of the string.</param>
-        /// <param name="_Occurrence">
-        /// The occurrence of the pattern to look for. <br/>
-        /// <i>Set to &lt; 1 to search for the last occurence.</i>
-        /// </param>
-        /// <returns>The extracted substring, or null if the pattern is not found.</returns>
-        public static string? ExtractAfter(this string _Input, string _Pattern, bool _RightToLeft, int _Length = 0, uint _Occurrence = 1)
+        /// <param name="_String">The text to search.</param>
+        /// <param name="_Pattern">The regular expression to find.</param>
+        /// <param name="_Occurrence">Which match to use, starting at <c>1</c>; matches don't overlap.</param>
+        /// <param name="_RightToLeft">True to count matches from the end, false to count from the start.</param>
+        /// <param name="_Length">The most characters to return, ending at the match; <c>0</c> returns everything before the match.</param>
+        /// <returns>The text before the match, or <c>null</c> when there are fewer than <paramref name="_Occurrence"/> matches.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">When <paramref name="_Occurrence"/> is <c>0</c>.</exception>
+        public static string? ExtractBefore(this string _String, string _Pattern, uint _Occurrence = 1, bool _RightToLeft = false, int _Length = 0)
         {
-            if (_Occurrence < 1)
+            if (FindMatch(_String, _Pattern, _Occurrence, _RightToLeft) is not { } _match)
             {
-                _RightToLeft = !_RightToLeft;
-                _Occurrence = 1;
-            }
-    
-            var _offset = 0;
-            
-            if (!_RightToLeft)
-            {
-                var _regex = new Regex(_Pattern);
-                
-                // ReSharper disable once InconsistentNaming
-                for (uint i = 0; i < _Occurrence; i++)
-                {
-                    var _match = _regex.Match(_Input, _offset);
-
-                    if (!_match.Success)
-                    {
-                        return null;
-                    }
-                    
-                    _offset = _match.Index + _match.Length;
-                }
-            }
-            else
-            {
-                var _regex = new Regex(_Pattern, RegexOptions.RightToLeft);
-                Match? _match = null;
-                
-                var _searchLength = _Input.Length;
-                
-                // ReSharper disable once InconsistentNaming
-                for (uint i = 0; i < _Occurrence; i++)
-                {
-                    _match = _regex.Match(_Input, 0, _searchLength);
-                    
-                    if (!_match.Success)
-                    {
-                        return null;
-                    }
-                    
-                    _searchLength = _match.Index;
-                }
-                
-                _offset = _match!.Index + _match.Length;
-            }
-            
-            var _end = _Length > 0 ? Mathf.Min(_offset + _Length, _Input.Length) : _Input.Length;
-                
-            return _Input[_offset.._end];
-        }
-        
-        /// <summary>
-        /// Extracts a substring from the specified string that occurs before the first instance of the given start pattern.
-        /// </summary>
-        /// <param name="_String">The string to extract from.</param>
-        /// <param name="_StartPattern">The start pattern that identifies where the substring begins.</param>
-        /// <param name="_Length">The number of characters to extract. If zero, extracts up to the start pattern.</param>
-        /// <param name="_Occurence">
-        /// The occurrence of the pattern to look for. <br/>
-        /// <i>Set to &lt; 1 to search for the last occurence.</i>
-        /// </param>
-        /// <param name="_RightToLeft">Specifies whether to search from right to left. Default is false.</param>
-        /// <returns>The extracted substring or null if the start pattern is not found.</returns>
-        public static string? ExtractBefore(this string _String, string _StartPattern, int _Length = 0, uint _Occurence = 1, bool _RightToLeft = false)
-        {
-            return _String.ExtractBefore(_StartPattern, _RightToLeft, _Length, _Occurence);
-        }
-        
-        /// <summary>
-        /// Extracts a substring from the specified string that occurs before the given start pattern.
-        /// </summary>
-        /// <param name="_Input">The <see cref="string"/> to extract from.</param>
-        /// <param name="_StartPattern">The start pattern to look for.</param>
-        /// <param name="_RightToLeft">Specifies whether to search right to left. Defaults to false.</param>
-        /// <param name="_Length">The length of the substring to be extracted. Defaults to 0.</param>
-        /// <param name="_Occurrence">
-        /// The occurrence of the pattern to look for. <br/>
-        /// <i>Set to &lt; 1 to search for the last occurence.</i>
-        /// </param>
-        /// <returns>The extracted <see cref="string"/> or null if the start pattern is not found.</returns>
-        public static string? ExtractBefore(this string _Input, string _StartPattern, bool _RightToLeft, int _Length = 0, uint _Occurrence = 1)
-        {
-            if (_Occurrence < 1)
-            {
-                _RightToLeft = !_RightToLeft;
-                _Occurrence = 1;
+                return null;
             }
 
-            var _offset = 0;
+            var _start = _Length > 0 ? System.Math.Max(_match.Index - _Length, 0) : 0;
 
-            if (!_RightToLeft)
-            {
-                var _regex = new Regex(_StartPattern);
-                var _searchOffset = 0;
-                
-                // ReSharper disable once InconsistentNaming
-                for (uint i = 1; i <= _Occurrence; i++)
-                {
-                    var _match = _regex.Match(_Input, _searchOffset);
-
-                    if (!_match.Success)
-                    {
-                        return null;
-                    }
-                    
-                    if (i == _Occurrence)
-                    {
-                        _offset = _match.Index;
-                    }
-                    else
-                    {
-                        _searchOffset = _match.Index + _match.Length;
-                    }
-                }
-            }
-            else
-            {
-                var _regex = new Regex(_StartPattern, RegexOptions.RightToLeft);
-                var _searchLength = _Input.Length;
-                Match? _match = null;
-             
-                // ReSharper disable once InconsistentNaming
-                for (uint i = 0; i < _Occurrence; i++)
-                {
-                    _match = _regex.Match(_Input, 0, _searchLength);
-
-                    if (!_match.Success)
-                    {
-                        return null;
-                    }
-                    
-                    _searchLength = _match.Index;
-                }
-                
-                _offset = _match!.Index;
-            }
-            
-            if (_Length > 0)
-            {
-                var _start = _offset > _Length ? _offset - _Length : 0;
-                
-                return _Input[_start.._offset];
-            }
-
-            return _Input[.._offset];
-        }
-        
-        /// <summary>
-        /// Extracts a substring from the specified string that is found between the given start and end patterns.
-        /// </summary>
-        /// <param name="_String">The string to search within.</param>
-        /// <param name="_StartPattern">The start pattern to find.</param>
-        /// <param name="_EndPattern">The end pattern to find.</param>
-        /// <param name="_Occurence">
-        /// The occurrence of the pattern to look for. <br/>
-        /// <i>Set to &lt; 1 to search for the last occurence.</i>
-        /// </param>
-        /// <param name="_RightToLeft">Determines the direction of the search.</param>
-        /// <returns>The extracted substring, or null if the patterns are not found.</returns>
-        public static string? ExtractBetween(this string _String, string _StartPattern, string _EndPattern, uint _Occurence = 1, bool _RightToLeft = false)
-        {
-            return ExtractBetween(_String, _StartPattern, _EndPattern, _RightToLeft, _Occurence);
-        }
-        
-        /// <summary>
-        /// Extracts a substring from the specified string that is found between the provided start and end patterns.
-        /// </summary>
-        /// <param name="_String">The string to extract the substring from.</param>
-        /// <param name="_StartPattern">The pattern marking the beginning of the substring to extract.</param>
-        /// <param name="_EndPattern">The pattern marking the end of the substring to extract.</param>
-        /// <param name="_RightToLeft">Indicates whether to search from right to left.</param>
-        /// <param name="_Occurence">
-        /// The occurrence of the pattern to look for. <br/>
-        /// <i>Set to &lt; 1 to search for the last occurence.</i>
-        /// </param>
-        /// <returns>The extracted substring, or null if no match is found.</returns>
-        public static string? ExtractBetween(this string _String, string _StartPattern, string _EndPattern, bool _RightToLeft, uint _Occurence = 1)
-        {
-            if (_Occurence < 1)
-            {
-                _RightToLeft = !_RightToLeft;
-                _Occurence = 1;
-            }
-
-            var _searchStart = 0;
-            var _searchEnd = _String.Length;
-
-            var _combinedRegex = new Regex($"{_StartPattern}.*?{_EndPattern}", _RightToLeft ? RegexOptions.RightToLeft : RegexOptions.None);
-            var _startRegex = new Regex(_StartPattern);
-            var _endRegex = new Regex(_EndPattern);
-
-            var _start = -1;
-            var _length = 0;
-
-            // ReSharper disable once InconsistentNaming
-            for (uint i = 0; i < _Occurence; i++)
-            {
-                var _combinedMatch = _combinedRegex.Match(_String, _searchStart, _searchEnd - _searchStart);
-                if (!_combinedMatch.Success)
-                    return null;
-
-                var _startMatch = _startRegex.Match(_String, _combinedMatch.Index, _combinedMatch.Length);
-                if (!_startMatch.Success)
-                    return null;
-
-                var _startPatternEnd = _combinedMatch.Index + _startMatch.Length;
-                var _endSearchLength = _combinedMatch.Index + _combinedMatch.Length - _startPatternEnd;
-
-                var _endMatch = _endRegex.Match(_String, _startPatternEnd, _endSearchLength);
-                if (!_endMatch.Success)
-                    return null;
-
-                var _endPatternStart = _endMatch.Index;
-                var _contentLength = _endPatternStart - _startPatternEnd;
-
-                if (i == _Occurence - 1)
-                {
-                    _start = _startPatternEnd;
-                    _length = _contentLength;
-                }
-                
-                if (_RightToLeft)
-                {
-                    _searchEnd = _endPatternStart;
-                }
-                else
-                {
-                    _searchStart = _startPatternEnd;
-                }
-            }
-
-            return _start == -1 ? null : _String.Substring(_start, _length);
-        }
-        
-        /// <summary>
-        /// Finds the common characters at the beginning of every string in the given collection.
-        /// </summary>
-        /// <param name="_Strings">The collection of strings to find common characters in.</param>
-        /// <returns>A string containing the common characters at the beginning of each string in the collection.</returns>
-        public static string GetCommonCharacters(this IEnumerable<string> _Strings)
-        {
-            var _strings = _Strings.ToArray();
-            var _string = _strings.FirstOrDefault() ?? string.Empty;
-            
-            // ReSharper disable once InconsistentNaming
-            for (var i = 0; i < _string.Length; i++)
-            {
-                if (_strings.Any(_String => i >= _String.Length || _String[i] != _string[i]))
-                {
-                    return _string[..i];
-                }
-            }
-            
-            return _string;
+            return _String[_start.._match.Index];
         }
 
         /// <summary>
-        /// Converts a hexadecimal color code to a Unity <see cref="Color"/>.
+        /// Returns the shortest text between a match of <paramref name="_StartPattern"/> and the following match of <paramref name="_EndPattern"/>, across line breaks. <br/>
+        /// <i>Both patterns are regular expressions, not literal text (use <see cref="Regex.Escape"/> for literals); a new <see cref="Regex"/> is built per call.</i>
         /// </summary>
-        /// <param name="_HexColor">Must be a valid Hexadecimal color and start with a <c>#</c>.</param>
-        /// <returns>A <see cref="Color"/> representing the RGB values of the Hexadecimal color code.</returns>
-        public static Color HexToRGB(this string _HexColor)
+        /// <param name="_String">The text to search.</param>
+        /// <param name="_StartPattern">The regular expression before the text.</param>
+        /// <param name="_EndPattern">The regular expression after the text.</param>
+        /// <param name="_Occurrence">Which start/end pair to use, starting at <c>1</c>; pairs don't overlap.</param>
+        /// <param name="_RightToLeft">True to count pairs from the end, false to count from the start.</param>
+        /// <returns>The text between the patterns, or <c>null</c> when there are fewer than <paramref name="_Occurrence"/> pairs.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">When <paramref name="_Occurrence"/> is <c>0</c>.</exception>
+        public static string? ExtractBetween(this string _String, string _StartPattern, string _EndPattern, uint _Occurrence = 1, bool _RightToLeft = false)
         {
-            var _hexColor = _HexColor.AsSpan();
-            var _red = int.Parse(_hexColor.Slice(1, 2), NumberStyles.HexNumber);
-            var _green = int.Parse(_hexColor.Slice(3, 2), NumberStyles.HexNumber);
-            var _blue = int.Parse(_hexColor.Slice(5, 2), NumberStyles.HexNumber);
-            var _color = System.Drawing.Color.FromArgb(_red, _green, _blue);
-            
-            return new Color(_color.R, _color.G, _color.B);
+            return FindMatch(_String, $"(?:{_StartPattern})(?<content>.*?)(?:{_EndPattern})", _Occurrence, _RightToLeft, RegexOptions.Singleline)?.Groups["content"].Value;
         }
-        
+
         /// <summary>
-        /// Determines whether the specified string is empty or consists only of white-space characters.
+        /// Finds the <paramref name="_Occurrence"/>th non-overlapping match of a regular expression.
+        /// </summary>
+        /// <param name="_String">The text to search.</param>
+        /// <param name="_Pattern">The regular expression to find.</param>
+        /// <param name="_Occurrence">Which match to return, starting at <c>1</c>.</param>
+        /// <param name="_RightToLeft">True to count matches from the end, false to count from the start.</param>
+        /// <param name="_Options">Additional <see cref="RegexOptions"/>.</param>
+        /// <returns>The match, or <c>null</c> when there are fewer than <paramref name="_Occurrence"/> matches.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">When <paramref name="_Occurrence"/> is <c>0</c>.</exception>
+        private static Match? FindMatch(string _String, string _Pattern, uint _Occurrence, bool _RightToLeft, RegexOptions _Options = RegexOptions.None)
+        {
+            if (_Occurrence == 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(_Occurrence), _Occurrence, "The first occurrence is 1.");
+            }
+
+            var _match = new Regex(_Pattern, _RightToLeft ? _Options | RegexOptions.RightToLeft : _Options).Match(_String);
+
+            for (var _i = 1u; _i < _Occurrence && _match.Success; _i++)
+            {
+                _match = _match.NextMatch();
+            }
+
+            return _match.Success ? _match : null;
+        }
+
+        /// <summary>
+        /// Counts the whitespace characters at the start of the <see cref="string"/>, as <see cref="char.IsWhiteSpace(char)"/> defines them.
         /// </summary>
         /// <param name="_String">The <see cref="string"/> to check.</param>
-        /// <returns><see langword="true"/> if the string is empty or consists only of white-space characters; otherwise, <see langword="false"/>.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool IsEmptyOrWhitespace(this string _String)
+        /// <returns>The number of leading whitespace characters.</returns>
+        public static int LeadingWhitespacesCount(this string _String)
         {
-            return _String == string.Empty || _String.All(_Char => _Char == ' ');
+            var _count = 0;
+
+            while (_count < _String.Length && char.IsWhiteSpace(_String[_count]))
+            {
+                _count++;
+            }
+
+            return _count;
         }
 
         /// <summary>
-        /// Wraps this <see cref="string"/> in a Rich Text italic tag.
+        /// Returns the index of the <paramref name="_Occurrence"/>th match of <paramref name="_Value"/>, counted from the start. <br/>
+        /// <i>Matches don't overlap; an empty <paramref name="_Value"/> returns <c>0</c>.</i>
         /// </summary>
-        /// <param name="_String">The <see cref="string"/> to wrap.</param>
-        /// <returns>The <see cref="string"/> wrapped in an italic tag.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string Italic(this string? _String)
-        {
-            return $"<i>{_String.OrNull()}</i>";
-        }
-        
-        /// <summary>
-        /// Counts the leading whitespaces in this <see cref="string"/>.
-        /// </summary>
-        /// <param name="_Input">The <see cref="string"/> to count thw whitespaces in.</param>
-        /// <returns>The number of whitespaces before the first non whitespace <see cref="char"/>.</returns>
-        public static int LeadingWhitespacesCount(this string _Input)
-        {
-            var _count = 0;
-            
-            // ReSharper disable once InconsistentNaming
-            // ReSharper disable once ForCanBeConvertedToForeach
-            for (var i = 0; i < _Input.Length; i++)
-            {
-                if (char.IsWhiteSpace(_Input[i]))
-                {
-                    _count++;
-                }
-                else
-                {
-                    break;
-                }
-            }
-            
-            return _count;
-        }
-        
-        /// <summary>
-        /// Finds the nth occurrence of a specified value in the given string.
-        /// </summary>
-        /// <param name="_String">The string to search within.</param>
-        /// <param name="_Value">The value to find.</param>
-        /// <param name="_Occurence">The occurrence number to find.</param>
-        /// <param name="_StringComparison">The criteria to use for comparison.</param>
-        /// <returns>The index of the nth occurrence of the specified value, or -1 if not found.</returns>
-        public static int NthIndexOf(this string _String, string _Value, int _Occurence = 1, StringComparison _StringComparison = StringComparison.Ordinal)
+        /// <param name="_String">The <see cref="string"/> to search.</param>
+        /// <param name="_Value">The text to find.</param>
+        /// <param name="_Occurrence">Which match to return, starting at <c>1</c>.</param>
+        /// <param name="_StringComparison">How to compare.</param>
+        /// <returns>The index of the match, or <c>-1</c> when there are fewer than <paramref name="_Occurrence"/> matches.</returns>
+        public static int NthIndexOf(this string _String, string _Value, int _Occurrence = 1, StringComparison _StringComparison = StringComparison.Ordinal)
         {
             var _index = -1;
             var _startIndex = 0;
 
-            // ReSharper disable once InconsistentNaming
-            for (var i = 0; i < _Occurence; i++)
+            for (var _i = 0; _i < _Occurrence; _i++)
             {
                 _index = _String.IndexOf(_Value, _startIndex, _StringComparison);
-                
+
                 if (_index == -1)
+                {
                     return -1;
+                }
 
                 _startIndex = _index + _Value.Length;
             }
@@ -465,331 +240,412 @@ namespace MomSesImSpcl.Utilities
         }
 
         /// <summary>
-        /// Finds the nth occurrence of a specified value from the end of the string.
+        /// Returns the index of the <paramref name="_Occurrence"/>th match of <paramref name="_Value"/>, counted from the end. <br/>
+        /// <i>Matches don't overlap.</i>
         /// </summary>
-        /// <param name="_String">The string in which to search for the value.</param>
-        /// <param name="_Value">The value to locate within the string.</param>
-        /// <param name="_Occurrence">The occurrence number to locate from the end. Default is 1.</param>
-        /// <param name="_StringComparison">The comparison type to use when searching for the value. Default is StringComparison.Ordinal.</param>
-        /// <returns>The index position of the nth occurrence of the value from the end, or -1 if the value is not found.</returns>
+        /// <param name="_String">The <see cref="string"/> to search.</param>
+        /// <param name="_Value">The text to find.</param>
+        /// <param name="_Occurrence">Which match to return, starting at <c>1</c>.</param>
+        /// <param name="_StringComparison">How to compare.</param>
+        /// <returns>The index of the match, or <c>-1</c> when there are fewer than <paramref name="_Occurrence"/> matches.</returns>
         public static int NthIndexOfLast(this string _String, string _Value, int _Occurrence = 1, StringComparison _StringComparison = StringComparison.Ordinal)
         {
             var _index = -1;
-            var _startIndex = _String.Length;
+            var _end = _String.Length;
 
             for (var _i = 0; _i < _Occurrence; _i++)
             {
-                _index = _String.LastIndexOf(_Value, _startIndex - 1, _StringComparison);
-        
-                if (_index == -1)
+                if (_end == 0)
+                {
                     return -1;
-                
-                _startIndex = _index;
+                }
+
+                _index = _String.LastIndexOf(_Value, _end - 1, _end, _StringComparison);
+
+                if (_index == -1)
+                {
+                    return -1;
+                }
+
+                _end = _index;
             }
 
             return _index;
         }
 
         /// <summary>
-        /// Returns the <see cref="string"/> or <c>null</c> as a <see cref="string"/> if the <see cref="string"/> is <c>null</c>.
+        /// Removes every occurrence of a character.
         /// </summary>
-        /// <param name="_String">The <see cref="string"/> to return.</param>
-        /// <returns>The <see cref="string"/> or <c>null</c> as a <see cref="string"/> if the <see cref="string"/> is <c>null</c>.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string OrNull(this string? _String)
+        /// <param name="_String">The <see cref="string"/> to change.</param>
+        /// <param name="_Character">The character to remove.</param>
+        /// <returns><paramref name="_String"/> without <paramref name="_Character"/>; the same instance when it doesn't contain it.</returns>
+        public static string RemoveCharacters(this string _String, char _Character)
         {
-            return _String ?? "null";
-        }
-        
-        /// <summary>
-        /// Removes the specified character from the input string.
-        /// </summary>
-        /// <param name="_String">The string from which to remove characters.</param>
-        /// <param name="_CharToRemove">The character to remove from the string.</param>
-        /// <returns>The modified string after the specified character has been removed.</returns>
-        public static string RemoveCharacters(this string _String, char _CharToRemove)
-        {
-            return _String.RemoveCharacters(StringComparison.Ordinal, _CharToRemove);
+            return _String.IndexOf(_Character) < 0 ? _String : _String.Replace(_Character.ToString(), string.Empty);
         }
 
         /// <summary>
-        /// Removes all specified characters from the given string.
+        /// Removes every occurrence of each of the given characters, compared ordinally, in one pass. <br/>
+        /// <i>Accepts a <see cref="string"/> or a <see cref="char"/> array: <c>text.RemoveCharacters("-_.")</c>.</i>
         /// </summary>
-        /// <param name="_String">The string from which to remove the specified characters.</param>
-        /// <param name="_CharsToRemove">The characters to remove from the string.</param>
-        /// <param name="_StringComparison">The comparison type to use when searching for the value. Default is StringComparison.Ordinal.</param>
-        /// <returns>A new string with all specified characters removed.</returns>
-        public static string RemoveCharacters(this string _String, IEnumerable<char> _CharsToRemove, StringComparison _StringComparison = StringComparison.Ordinal)
+        /// <param name="_String">The <see cref="string"/> to change.</param>
+        /// <param name="_Characters">The characters to remove.</param>
+        /// <returns><paramref name="_String"/> without the characters; the same instance when it contains none of them.</returns>
+        public static string RemoveCharacters(this string _String, ReadOnlySpan<char> _Characters)
         {
-            return _String.RemoveCharacters(_StringComparison, _CharsToRemove.ToArray());
-        }
+            var _first = _String.AsSpan().IndexOfAny(_Characters);
 
-        /// <summary>
-        /// Removes the specified characters from the given string using a specified comparison rule.
-        /// </summary>
-        /// <param name="_String">The <see cref="string"/> to modify.</param>
-        /// <param name="_StringComparison">The <see cref="StringComparison"/> rule to use when removing characters.</param>
-        /// <param name="_CharsToRemove">The array of characters to remove from the string.</param>
-        /// <returns>The modified <see cref="string"/> with the specified characters removed.</returns>
-        public static string RemoveCharacters(this string _String, StringComparison _StringComparison, params char[] _CharsToRemove)
-        {
-            return _CharsToRemove.Aggregate(_String, (_Current, _Character) => _Current.Replace(_Character.ToString(), string.Empty, _StringComparison));
-        }
-
-        /// <summary>
-        /// Tries to remove the last occurrence of the specified <see cref="char"/> in this <see cref="string"/>.
-        /// </summary>
-        /// <param name="_String">The <see cref="string"/> to remove the <see cref="char"/> in.</param>
-        /// <param name="_CharToRemove">The <see cref="char"/> to remove.</param>
-        /// <returns>This <see cref="string"/> with the removed <see cref="char"/> or the original <see cref="string"/> if the <see cref="char"/> couldn't be found.</returns>
-        public static string RemoveLast(this string _String, char _CharToRemove)
-        {
-            if (_String.LastIndexOf(_CharToRemove) is var _index && _index != -1)
+            if (_first < 0)
             {
-                return _String.Remove(_index, 1);
+                return _String;
             }
 
-            return _String;
-        }
-        
-        /// <summary>
-        /// Tries to remove the last occurrence of the specified <see cref="string"/> in this <see cref="string"/>.
-        /// </summary>
-        /// <param name="_String">The <see cref="string"/> to remove the <see cref="string"/> in.</param>
-        /// <param name="_StringToRemove">The <see cref="string"/> to remove.</param>
-        /// <param name="_StringComparison">The <see cref="StringComparison"/> to use when searching for the <see cref="string"/>.</param>
-        /// <returns>This <see cref="string"/> with the removed <see cref="string"/> or the original <see cref="string"/> if the <see cref="string"/> couldn't be found.</returns>
-        public static string RemoveLast(this string _String, string _StringToRemove, StringComparison _StringComparison = StringComparison.Ordinal)
-        {
-            if (_String.LastIndexOf(_StringToRemove, _StringComparison) is var _index && _index != -1)
+            var _buffer = ArrayPool<char>.Shared.Rent(_String.Length);
+            _String.CopyTo(0, _buffer, 0, _first);
+            var _count = _first;
+
+            for (var _i = _first + 1; _i < _String.Length; _i++)
             {
-                return _String.Remove(_index, _StringToRemove.Length);
+                if (_Characters.IndexOf(_String[_i]) < 0)
+                {
+                    _buffer[_count++] = _String[_i];
+                }
             }
 
-            return _String;
+            var _result = new string(_buffer, 0, _count);
+            ArrayPool<char>.Shared.Return(_buffer);
+
+            return _result;
         }
-        
+
         /// <summary>
-        /// Removes all non-digit characters from the specified string.
+        /// Removes the last occurrence of a character.
         /// </summary>
-        /// <param name="_String">The <see cref="string"/> to process.</param>
-        /// <returns>The processed <see cref="string"/> containing only digit characters.</returns>
+        /// <param name="_String">The <see cref="string"/> to change.</param>
+        /// <param name="_Character">The character to remove.</param>
+        /// <returns><paramref name="_String"/> without its last <paramref name="_Character"/>; the same instance when it doesn't contain it.</returns>
+        public static string RemoveLast(this string _String, char _Character)
+        {
+            var _index = _String.LastIndexOf(_Character);
+            return _index == -1 ? _String : _String.Remove(_index, 1);
+        }
+
+        /// <summary>
+        /// Removes the last occurrence of a <see cref="string"/>.
+        /// </summary>
+        /// <param name="_String">The <see cref="string"/> to change.</param>
+        /// <param name="_Value">The text to remove.</param>
+        /// <param name="_StringComparison">How to compare.</param>
+        /// <returns><paramref name="_String"/> without its last <paramref name="_Value"/>; the same instance when it doesn't contain it.</returns>
+        public static string RemoveLast(this string _String, string _Value, StringComparison _StringComparison = StringComparison.Ordinal)
+        {
+            var _index = _String.LastIndexOf(_Value, _StringComparison);
+            return _index == -1 ? _String : _String.Remove(_index, _Value.Length);
+        }
+
+        /// <summary>
+        /// Keeps only the ASCII digits <c>0</c> to <c>9</c>. <br/>
+        /// <i>Other Unicode digits (e.g. Arabic-Indic) are removed too.</i>
+        /// </summary>
+        /// <param name="_String">The <see cref="string"/> to change.</param>
+        /// <returns>The digits of <paramref name="_String"/> in order.</returns>
         public static string RemoveNonDigits(this string _String)
         {
-            return new string(_String.Where(char.IsDigit).ToArray());
+            return Keep(_String, default(AsciiDigit));
         }
 
         /// <summary>
-        /// Removes rich text formatting tags from the specified string.
+        /// Removes the rich-text tags of Unity UI, TextMesh Pro and the Console: <c>b</c>, <c>i</c>, <c>u</c>, <c>s</c>, <c>sub</c>, <c>sup</c>, <c>mark</c>, <c>size</c>, <c>color</c>, <c>alpha</c>, <c>font</c>, <c>material</c>, <c>quad</c>, <c>sprite</c>, <c>style</c>, <c>link</c>, <c>a</c>, <c>noparse</c>, <c>align</c>, <c>cspace</c>, <c>indent</c>, <c>line-height</c>, <c>line-indent</c>, <c>lowercase</c>, <c>uppercase</c>, <c>smallcaps</c>, <c>mspace</c>, <c>margin</c>, <c>nobr</c>, <c>pos</c>, <c>rotate</c>, <c>voffset</c>, <c>width</c>, <c>gradient</c> and <c>&lt;#RRGGBB&gt;</c> colors. <br/>
+        /// <i>Tag names are case-insensitive; the text inside the tags stays.</i>
         /// </summary>
-        /// <param name="_String">The <see cref="string"/> to process.</param>
-        /// <returns>The processed <see cref="string"/> without rich text formatting tags.</returns>
+        /// <param name="_String">The <see cref="string"/> to change.</param>
+        /// <returns><paramref name="_String"/> without the tags.</returns>
         public static string RemoveRichText(this string _String)
         {
-            return Regex.Replace(_String, @"</?(?:b|i|u|size(?:=\d+)?|color(?:=[^>]+)?|a(?:\s+[^>]*)?)>", string.Empty, RegexOptions.Compiled);
+            return richTextTag.Replace(_String, string.Empty);
         }
 
         /// <summary>
-        /// Removes all ruby text elements from the specified string.
+        /// Removes HTML ruby markup: the <c>ruby</c> and <c>rb</c> tags, and the <c>rp</c> and <c>rt</c> elements with their content.
         /// </summary>
-        /// <param name="_String">The <see cref="string"/> to process.</param>
-        /// <returns>The processed <see cref="string"/> with all ruby text elements removed.</returns>
+        /// <param name="_String">The <see cref="string"/> to change.</param>
+        /// <returns><paramref name="_String"/> with only the base text of each ruby element.</returns>
         public static string RemoveRubyText(this string _String)
         {
-            return Regex.Replace(_String, "</?ruby.*?>|</?rb>|<rp>.*?</rp>|<rt>.*?</rt>", string.Empty, RegexOptions.Singleline);
+            return rubyMarkup.Replace(_String, string.Empty);
         }
 
         /// <summary>
-        /// Removes special characters from the specified string.
+        /// Keeps only letters and digits, as <see cref="char.IsLetterOrDigit(char)"/> defines them (including non-ASCII letters like <c>ä</c> or <c>日</c>), and optionally whitespace.
         /// </summary>
-        /// <param name="_String">The <see cref="string"/> from which to remove special characters.</param>
-        /// <param name="_RemoveWhitespaces">Specifies whether to remove whitespaces as well. Default is false.</param>
-        /// <returns>The <see cref="string"/> with special characters removed.</returns>
+        /// <param name="_String">The <see cref="string"/> to change.</param>
+        /// <param name="_RemoveWhitespaces">True to remove whitespace too, false to keep it.</param>
+        /// <returns><paramref name="_String"/> without the other characters.</returns>
         public static string RemoveSpecialCharacters(this string _String, bool _RemoveWhitespaces = false)
         {
-            var _whiteSpace = _RemoveWhitespaces ? string.Empty : "\\s";
-            return Regex.Replace(_String, $"[^a-zA-Z0-9{_whiteSpace}]", string.Empty);
+            return _RemoveWhitespaces ? Keep(_String, default(LetterOrDigit)) : Keep(_String, default(LetterDigitOrWhitespace));
         }
 
         /// <summary>
-        /// Removes occurrences of the specified strings from the current string.
+        /// Removes every occurrence of each of the given strings, one after another.
         /// </summary>
-        /// <param name="_String">The string to process.</param>
-        /// <param name="_StringsToRemove">The strings to remove from the current string.</param>
-        /// <param name="_StringComparison">The type of string comparison to perform.</param>
-        /// <returns>The processed string with the specified strings removed.</returns>
-        public static string RemoveStrings(this string _String, string[] _StringsToRemove, StringComparison _StringComparison = StringComparison.Ordinal)
+        /// <param name="_String">The <see cref="string"/> to change.</param>
+        /// <param name="_Values">The texts to remove, in this order.</param>
+        /// <param name="_StringComparison">How to compare.</param>
+        /// <returns><paramref name="_String"/> without the texts.</returns>
+        public static string RemoveStrings(this string _String, IEnumerable<string> _Values, StringComparison _StringComparison = StringComparison.Ordinal)
         {
-            // TODO: Remove closure allocation from StringComparison in Aggregate method.
-            return _StringsToRemove.Aggregate(_String, (_Current, _StringToRemove) => _Current.Replace(_StringToRemove, string.Empty, _StringComparison));
+            foreach (var _value in _Values)
+            {
+                _String = _String.Replace(_value, string.Empty, _StringComparison);
+            }
+
+            return _String;
         }
 
         /// <summary>
-        /// Removes all whitespace characters from the specified string.
+        /// Removes every whitespace character, as <see cref="char.IsWhiteSpace(char)"/> defines them (spaces, tabs, line breaks, non-breaking spaces, ...).
         /// </summary>
-        /// <param name="_String">The <see cref="string"/> from which to remove whitespace characters.</param>
-        /// <returns>The resulting <see cref="string"/> with all whitespace characters removed.</returns>
+        /// <param name="_String">The <see cref="string"/> to change.</param>
+        /// <returns><paramref name="_String"/> without whitespace.</returns>
         public static string RemoveWhitespaces(this string _String)
         {
-            return _String.RemoveCharacters(' ');
+            return Keep(_String, default(NotWhitespace));
         }
 
         /// <summary>
-        /// Replaces the first occurence of the old value with the new value.
+        /// Replaces the first occurrence of <paramref name="_OldValue"/>.
         /// </summary>
-        /// <param name="_String">The <see cref="string"/> to replace in.</param>
-        /// <param name="_OldValue">The old <see cref="string"/> to replace.</param>
-        /// <param name="_NewValue">The <see cref="string"/> to replace the old <see cref="string"/> with.</param>
-        /// <param name="_StringComparison"><see cref="StringComparison"/>.</param>
-        /// <returns>This <see cref="string"/> with the first occurence of the old value replaced with the new value, or the original <see cref="string"/> if the old value couldn't be found.</returns>
+        /// <param name="_String">The <see cref="string"/> to change.</param>
+        /// <param name="_OldValue">The text to replace; must not be empty.</param>
+        /// <param name="_NewValue">The replacement.</param>
+        /// <param name="_StringComparison">How to compare.</param>
+        /// <returns>The changed <see cref="string"/>; the same instance when <paramref name="_OldValue"/> isn't found.</returns>
+        /// <exception cref="ArgumentException">When <paramref name="_OldValue"/> is empty.</exception>
         public static string ReplaceFirst(this string _String, string _OldValue, string _NewValue, StringComparison _StringComparison = StringComparison.Ordinal)
         {
-            var _span = _String.AsSpan();
-            var _index = _span.IndexOf(_OldValue, _StringComparison);
-            
-            if (_index < 0)
-            {
-                return _String;
-            }
-            
-            return _span[.._index].ToString() + _NewValue + _span[(_index + _OldValue.Length)..].ToString();
+            ThrowIfEmpty(_OldValue);
+            return Splice(_String, _String.IndexOf(_OldValue, _StringComparison), _OldValue.Length, _NewValue);
         }
-        
+
         /// <summary>
-        /// Replaces the last occurence of the old value with the new value.
+        /// Replaces the last occurrence of <paramref name="_OldValue"/>.
         /// </summary>
-        /// <param name="_String">The <see cref="string"/> to replace in.</param>
-        /// <param name="_OldValue">The old <see cref="string"/> to replace.</param>
-        /// <param name="_NewValue">The <see cref="string"/> to replace the old <see cref="string"/> with.</param>
-        /// <returns>This <see cref="string"/> with the last occurence of the old value replaced with the new value, or the original <see cref="string"/> if the old value couldn't be found.</returns>
-        public static string ReplaceLast(this string _String, string _OldValue, string _NewValue)
+        /// <param name="_String">The <see cref="string"/> to change.</param>
+        /// <param name="_OldValue">The text to replace; must not be empty.</param>
+        /// <param name="_NewValue">The replacement.</param>
+        /// <param name="_StringComparison">How to compare.</param>
+        /// <returns>The changed <see cref="string"/>; the same instance when <paramref name="_OldValue"/> isn't found.</returns>
+        /// <exception cref="ArgumentException">When <paramref name="_OldValue"/> is empty.</exception>
+        public static string ReplaceLast(this string _String, string _OldValue, string _NewValue, StringComparison _StringComparison = StringComparison.Ordinal)
         {
-            var _span = _String.AsSpan();
-            var _index = _span.LastIndexOf(_OldValue);
-
-            if (_index < 0)
-            {
-                return _String;
-            }
-
-            return _span[.._index].ToString() + _NewValue + _span[(_index + _OldValue.Length)..].ToString();
+            ThrowIfEmpty(_OldValue);
+            return Splice(_String, _String.LastIndexOf(_OldValue, _StringComparison), _OldValue.Length, _NewValue);
         }
-        
+
         /// <summary>
-        /// Replaces the nth occurence of the old value with the new value.
+        /// Replaces the <paramref name="_Occurrence"/>th occurrence of <paramref name="_OldValue"/>, counted from the start; occurrences don't overlap.
         /// </summary>
-        /// <param name="_String">The <see cref="string"/> to replace in.</param>
-        /// <param name="_OldValue">The old <see cref="string"/> to replace.</param>
-        /// <param name="_NewValue">The <see cref="string"/> to replace the old <see cref="string"/> with.</param>
-        /// <param name="_Occurrence">The occurence to replace.</param>
-        /// <param name="_StringComparison"><see cref="StringComparison"/>.</param>
-        /// <returns>This <see cref="string"/> with the nth occurence of the old value replaced with the new value, or the original <see cref="string"/> if the old value couldn't be found.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">When <c>_Occurrence</c> is <c>&lt; 1</c>.</exception>
+        /// <param name="_String">The <see cref="string"/> to change.</param>
+        /// <param name="_OldValue">The text to replace; must not be empty.</param>
+        /// <param name="_NewValue">The replacement.</param>
+        /// <param name="_Occurrence">Which occurrence to replace, starting at <c>1</c>.</param>
+        /// <param name="_StringComparison">How to compare.</param>
+        /// <returns>The changed <see cref="string"/>; the same instance when there are fewer than <paramref name="_Occurrence"/> occurrences.</returns>
+        /// <exception cref="ArgumentException">When <paramref name="_OldValue"/> is empty.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">When <paramref name="_Occurrence"/> is less than <c>1</c>.</exception>
         public static string ReplaceNth(this string _String, string _OldValue, string _NewValue, int _Occurrence, StringComparison _StringComparison = StringComparison.Ordinal)
         {
+            ThrowIfEmpty(_OldValue);
+
             if (_Occurrence < 1)
-                throw new ArgumentOutOfRangeException(nameof(_Occurrence), "Occurrence must be greater than 0.");
-
-            var _span = _String.AsSpan();
-            var _oldSpan = _OldValue.AsSpan();
-            var _currentOccurrence = 0;
-            var _index = 0;
-            var _lastIndex = 0;
-            
-            while (_currentOccurrence < _Occurrence)
             {
-                _index = _span[_lastIndex..].IndexOf(_oldSpan, _StringComparison);
-        
-                if (_index == -1)
-                {
-                    return _String;
-                }
-                
-                _index += _lastIndex;
-                _currentOccurrence++;
-        
-                if (_currentOccurrence < _Occurrence)
-                {
-                    _lastIndex = _index + _OldValue.Length;
-                }
+                throw new ArgumentOutOfRangeException(nameof(_Occurrence), _Occurrence, "The first occurrence is 1.");
             }
 
-            return _span[.._index].ToString() + _NewValue + _span[(_index + _OldValue.Length)..].ToString();
+            return Splice(_String, _String.NthIndexOf(_OldValue, _Occurrence, _StringComparison), _OldValue.Length, _NewValue);
         }
-        
-        /// <summary>
-        /// Removes the given <see cref="char"/> from the start of this <see cref="string"/>.
-        /// </summary>
-        /// <param name="_String">The <see cref="string"/> to remove the <see cref="char"/> from.</param>
-        /// <param name="_MaxAmount">Maximum amount of <see cref="char"/> that can be removed from this <see cref="string"/>.</param>
-        /// <param name="_Char">The <see cref="char"/> to remove.</param>
-        /// <returns>This <see cref="string"/> with the given <see cref="char"/> removed from the start.</returns>
-        public static string TrimStart(this string _String, int _MaxAmount, char _Char = ' ')
-        {
-            var _newStartIndex = 0;
-            var _maxRemovals = Mathf.Min(_MaxAmount, _String.Length);
 
-            // ReSharper disable once InconsistentNaming
-            for (var i = 0; i < _maxRemovals; i++)
+        /// <summary>
+        /// Replaces <paramref name="_Length"/> characters at <paramref name="_Index"/> with <paramref name="_Insert"/>, in one allocation.
+        /// </summary>
+        /// <param name="_String">The <see cref="string"/> to change.</param>
+        /// <param name="_Index">Where to replace; <c>-1</c> returns <paramref name="_String"/> unchanged.</param>
+        /// <param name="_Length">How many characters to replace.</param>
+        /// <param name="_Insert">The replacement.</param>
+        /// <returns>The changed <see cref="string"/>.</returns>
+        private static string Splice(string _String, int _Index, int _Length, string _Insert)
+        {
+            if (_Index < 0)
             {
-                if (_String[i] != _Char)
-                {
-                    break;
-                }
-                
-                _newStartIndex = i + 1;
+                return _String;
             }
 
-            return _newStartIndex > 0 ? _String[_newStartIndex..] : _String;
-        }
-        
-        /// <summary>
-        /// Converts the specified URI string to an HTML hyperlink.
-        /// </summary>
-        /// <param name="_UriString">The URI string to convert.</param>
-        /// <param name="_Content">The content to display inside the hyperlink. If null, the URI string is displayed.</param>
-        /// <param name="_Line">The line number to include in the hyperlink as an attribute. If null, the attribute is omitted.</param>
-        /// <returns>The formatted HTML hyperlink.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string ToHyperlink(this string _UriString, object? _Content = null, int? _Line = null)
-        {
-            return $"<a href=\"{_UriString}\"{(_Line == null ? string.Empty : $" line=\"{_Line}\"")}>{_Content ?? _UriString}</a>";
+            return string.Create(_String.Length - _Length + _Insert.Length, (_String, _Index, _Length, _Insert), static (_Span, _State) =>
+            {
+                var (_string, _index, _length, _insert) = _State;
+                _string.AsSpan(0, _index).CopyTo(_Span);
+                _insert.AsSpan().CopyTo(_Span[_index..]);
+                _string.AsSpan(_index + _length).CopyTo(_Span[(_index + _insert.Length)..]);
+            });
         }
 
         /// <summary>
-        /// Converts an absolute file path to a relative path (from the project root folder).
+        /// Throws when the text to replace is empty.
         /// </summary>
-        /// <param name="_AbsolutePath">The absolute file path to convert.</param>
-        /// <param name="_Folder">Optional. The specific folder to use as the root for the relative path. If not provided, the root folder will be the default.</param>
-        /// <returns>The converted relative path as a string.</returns>
+        /// <param name="_OldValue">The text to replace.</param>
+        /// <exception cref="ArgumentException">When <paramref name="_OldValue"/> is empty.</exception>
+        private static void ThrowIfEmpty(string _OldValue)
+        {
+            if (_OldValue.Length == 0)
+            {
+                throw new ArgumentException("The text to replace must not be empty.", nameof(_OldValue));
+            }
+        }
+
+        /// <summary>
+        /// Builds a Unity Console hyperlink: <c>&lt;a href="path" line="12"&gt;content&lt;/a&gt;</c>. <br/>
+        /// <i>Clicking it in the Console opens the file at the line; other text components show the tag as written.</i>
+        /// </summary>
+        /// <param name="_Path">The file path or URL to link to.</param>
+        /// <param name="_Content">The visible text; <c>null</c> shows <paramref name="_Path"/>.</param>
+        /// <param name="_Line">The line to open, or <c>null</c> for none.</param>
+        /// <returns>The hyperlink tag.</returns>
+        public static string ToHyperlink(this string _Path, string? _Content = null, int? _Line = null)
+        {
+            var _line = _Line is { } _value ? $" line=\"{_value}\"" : string.Empty;
+            return $"<a href=\"{_Path}\"{_line}>{_Content ?? _Path}</a>";
+        }
+
+        /// <summary>
+        /// Converts an absolute path into a path relative to the project: <c>C:/Project/Assets/A.cs</c> becomes <c>Assets/A.cs</c>. <br/>
+        /// With <paramref name="_Folder"/>, returns the part from the first occurrence of that folder onwards instead. <br/>
+        /// <i>Backslashes are converted to forward slashes. Reads <see cref="Application.dataPath"/>.</i>
+        /// </summary>
+        /// <param name="_AbsolutePath">The absolute path to convert.</param>
+        /// <param name="_Folder">The folder to start the relative path at, or <c>null</c> for the project folder.</param>
+        /// <returns>The relative path with forward slashes; for a path outside the project, the whole path with forward slashes.</returns>
+        /// <exception cref="ArgumentException">When <paramref name="_Folder"/> is not part of <paramref name="_AbsolutePath"/>.</exception>
         public static string ToRelativePath(this string _AbsolutePath, string? _Folder = null)
         {
-            var _rootFolderPath = Application.dataPath;
-            var _rootFolder = Path.GetFileNameWithoutExtension(_rootFolderPath);
-            
-            if (!string.IsNullOrWhiteSpace(_Folder))
+            var _path = _AbsolutePath.Replace('\\', '/');
+
+            if (!string.IsNullOrEmpty(_Folder))
             {
-                if (_AbsolutePath.Contains(_Folder))
-                {
-                    var _index = _AbsolutePath.IndexOf(_Folder, StringComparison.Ordinal);
-                    return _AbsolutePath[_index..];
-                }
-                
-                Debug.LogError($"Could not find the folder [{_Folder}] in: {_AbsolutePath}");
+                var _index = _path.IndexOf(_Folder!.Replace('\\', '/'), StringComparison.Ordinal);
+                return _index >= 0 ? _path[_index..] : throw new ArgumentException($"{_Folder} is not part of {_AbsolutePath}.", nameof(_Folder));
             }
-            
-            return _AbsolutePath.Replace(_rootFolderPath, _rootFolder);
+
+            var _dataPath = Application.dataPath;
+            return _path.Replace(_dataPath, Path.GetFileName(_dataPath));
         }
 
         /// <summary>
-        /// Wraps this <see cref="string"/> in a Rich Text underline tag.
+        /// Converts the text to title case with the invariant culture: <c>"hELLO wORLD"</c> becomes <c>"Hello World"</c>. <br/>
+        /// <i>The text is lower-cased first, so acronyms lose their capitals: <c>"NASA"</c> becomes <c>"Nasa"</c>.</i>
         /// </summary>
-        /// <param name="_String">The <see cref="string"/> to wrap.</param>
-        /// <returns>The <see cref="string"/> wrapped in an underline tag.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string Underline(this string? _String)
+        /// <param name="_String">The text to convert.</param>
+        /// <returns><paramref name="_String"/> in title case.</returns>
+        public static string ToTitleCaseInvariant(this string _String)
         {
-            return $"<u>{_String.OrNull()}</u>";
+            return CultureInfo.InvariantCulture.TextInfo.ToTitleCase(_String.ToLowerInvariant());
+        }
+
+        /// <summary>
+        /// Removes up to <paramref name="_MaxAmount"/> leading occurrences of <paramref name="_Character"/>.
+        /// </summary>
+        /// <param name="_String">The <see cref="string"/> to trim.</param>
+        /// <param name="_MaxAmount">The most characters to remove.</param>
+        /// <param name="_Character">The character to remove.</param>
+        /// <returns>The trimmed <see cref="string"/>; the same instance when nothing was removed.</returns>
+        public static string TrimStartMax(this string _String, int _MaxAmount, char _Character = ' ')
+        {
+            var _max = System.Math.Min(_MaxAmount, _String.Length);
+            var _count = 0;
+
+            while (_count < _max && _String[_count] == _Character)
+            {
+                _count++;
+            }
+
+            return _count > 0 ? _String[_count..] : _String;
+        }
+
+        /// <summary>
+        /// Returns the characters the filter keeps, in one pass and one allocation.
+        /// </summary>
+        /// <param name="_String">The <see cref="string"/> to filter.</param>
+        /// <param name="_Filter">Decides which characters to keep.</param>
+        /// <typeparam name="F">The filter type; a struct, so the calls are not virtual.</typeparam>
+        /// <returns>The kept characters; the same instance when all are kept.</returns>
+        private static string Keep<F>(string _String, F _Filter) where F : struct, ICharFilter
+        {
+            var _buffer = ArrayPool<char>.Shared.Rent(_String.Length);
+            var _count = 0;
+
+            foreach (var _character in _String)
+            {
+                if (_Filter.Keep(_character))
+                {
+                    _buffer[_count++] = _character;
+                }
+            }
+
+            var _result = _count == _String.Length ? _String : new string(_buffer, 0, _count);
+            ArrayPool<char>.Shared.Return(_buffer);
+
+            return _result;
+        }
+        #endregion
+
+        #region Types
+        /// <summary>
+        /// Decides which characters <see cref="Keep{F}"/> keeps.
+        /// </summary>
+        private interface ICharFilter
+        {
+            /// <summary>
+            /// Decides whether to keep a character.
+            /// </summary>
+            /// <param name="_Character">The character to check.</param>
+            /// <returns>True if the character is kept, false otherwise.</returns>
+            bool Keep(char _Character);
+        }
+
+        /// <summary>
+        /// Keeps the ASCII digits.
+        /// </summary>
+        private readonly struct AsciiDigit : ICharFilter
+        {
+            /// <inheritdoc/>
+            public bool Keep(char _Character) => _Character is >= '0' and <= '9';
+        }
+
+        /// <summary>
+        /// Keeps letters and digits.
+        /// </summary>
+        private readonly struct LetterOrDigit : ICharFilter
+        {
+            /// <inheritdoc/>
+            public bool Keep(char _Character) => char.IsLetterOrDigit(_Character);
+        }
+
+        /// <summary>
+        /// Keeps letters, digits and whitespace.
+        /// </summary>
+        private readonly struct LetterDigitOrWhitespace : ICharFilter
+        {
+            /// <inheritdoc/>
+            public bool Keep(char _Character) => char.IsLetterOrDigit(_Character) || char.IsWhiteSpace(_Character);
+        }
+
+        /// <summary>
+        /// Keeps everything but whitespace.
+        /// </summary>
+        private readonly struct NotWhitespace : ICharFilter
+        {
+            /// <inheritdoc/>
+            public bool Keep(char _Character) => !char.IsWhiteSpace(_Character);
         }
         #endregion
     }

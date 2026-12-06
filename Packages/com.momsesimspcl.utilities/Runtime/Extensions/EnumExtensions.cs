@@ -1,174 +1,185 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Contains extension methods for <see cref="Enum"/>.
+    /// Contains extension methods for <see cref="Enum"/> values.
     /// </summary>
     public static class EnumExtensions
     {
         #region Methods
         /// <summary>
-        /// Casts this <see cref="CombinedBindingFlags"/> to a <see cref="BindingFlags"/> <see cref="object"/>.
+        /// Converts the <see cref="CombinedBindingFlags"/> to <see cref="BindingFlags"/>.
         /// </summary>
-        /// <param name="_CombinedBindingFlags">The <see cref="CombinedBindingFlags"/> to cast to <see cref="BindingFlags"/>.</param>
-        /// <returns>This <see cref="CombinedBindingFlags"/> as a <see cref="CombinedBindingFlags"/> <see cref="object"/>.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        /// <param name="_CombinedBindingFlags">The flags to convert.</param>
+        /// <returns>The same flags as <see cref="BindingFlags"/>.</returns>
         public static BindingFlags AsBindingFlags(this CombinedBindingFlags _CombinedBindingFlags)
         {
             return (BindingFlags)_CombinedBindingFlags;
         }
-        
+
         /// <summary>
-        /// Returns the name of the given <see cref="Enum"/> value.
+        /// Returns the name of the <see cref="Enum"/> value, like <see cref="Enum.GetName"/>. <br/>
+        /// <i>The names of <typeparamref name="E"/> are cached on the first call.</i>
         /// </summary>
-        /// <param name="_EnumValue">The <see cref="Enum"/> value to get the name of.</param>
-        /// <typeparam name="E">Must be an <see cref="Enum"/>.</typeparam>
-        /// <returns>The name of the given <see cref="Enum"/> value.</returns>
-        public static string GetName<E>(this E _EnumValue) where E : Enum
+        /// <param name="_EnumValue">The value to name.</param>
+        /// <typeparam name="E">The <see cref="Enum"/> type.</typeparam>
+        /// <returns>The name, or <c>null</c> for an undefined value or a combination of flags.</returns>
+        public static string GetName<E>(this E _EnumValue) where E : unmanaged, Enum
         {
-            return Enum.GetName(typeof(E), _EnumValue);
+            return EnumNames<E>.Names.TryGetValue(_EnumValue, out var _name) ? _name : null;
         }
-        
+
         /// <summary>
-        /// Converts an <see cref="Enum"/> value ot its underlying <see cref="sbyte"/> representation.
+        /// Reinterprets the <see cref="Enum"/> value as <see cref="sbyte"/>, without boxing.
         /// </summary>
         /// <param name="_EnumValue">The value to convert.</param>
-        /// <typeparam name="E">Must be an <see cref="Enum"/>.</typeparam>
-        /// <returns>The <see cref="sbyte"/> representation of the <see cref="Enum"/> value.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static sbyte ToSByte<E>(this E _EnumValue) where E : Enum
+        /// <typeparam name="E">An <see cref="Enum"/> whose underlying type has the size of <see cref="sbyte"/>.</typeparam>
+        /// <returns>The numeric value of <paramref name="_EnumValue"/>.</returns>
+        /// <exception cref="ArgumentException">When the underlying type of <typeparamref name="E"/> has another size.</exception>
+        public static sbyte ToSByte<E>(this E _EnumValue) where E : unmanaged, Enum
         {
-#if UNITY_EDITOR
-            EnumTypeCheck<E,sbyte>();
-#endif
-            return Unsafe.As<E,sbyte>(ref _EnumValue);
+            CheckSize<E, sbyte>();
+            return Unsafe.As<E, sbyte>(ref _EnumValue);
         }
-        
+
         /// <summary>
-        /// Converts an <see cref="Enum"/> value ot its underlying <see cref="byte"/> representation.
+        /// Reinterprets the <see cref="Enum"/> value as <see cref="byte"/>, without boxing.
         /// </summary>
         /// <param name="_EnumValue">The value to convert.</param>
-        /// <typeparam name="E">Must be an <see cref="Enum"/>.</typeparam>
-        /// <returns>The <see cref="byte"/> representation of the <see cref="Enum"/> value.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static byte ToByte<E>(this E _EnumValue) where E : Enum
+        /// <typeparam name="E">An <see cref="Enum"/> whose underlying type has the size of <see cref="byte"/>.</typeparam>
+        /// <returns>The numeric value of <paramref name="_EnumValue"/>.</returns>
+        /// <exception cref="ArgumentException">When the underlying type of <typeparamref name="E"/> has another size.</exception>
+        public static byte ToByte<E>(this E _EnumValue) where E : unmanaged, Enum
         {
-#if UNITY_EDITOR
-            EnumTypeCheck<E,byte>();
-#endif
-            return Unsafe.As<E,byte>(ref _EnumValue);
+            CheckSize<E, byte>();
+            return Unsafe.As<E, byte>(ref _EnumValue);
         }
-        
+
         /// <summary>
-        /// Converts an <see cref="Enum"/> value ot its underlying <see cref="short"/> representation.
+        /// Reinterprets the <see cref="Enum"/> value as <see cref="short"/>, without boxing.
         /// </summary>
         /// <param name="_EnumValue">The value to convert.</param>
-        /// <typeparam name="E">Must be an <see cref="Enum"/>.</typeparam>
-        /// <returns>The <see cref="short"/> representation of the <see cref="Enum"/> value.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static short ToShort<E>(this E _EnumValue) where E : Enum
+        /// <typeparam name="E">An <see cref="Enum"/> whose underlying type has the size of <see cref="short"/>.</typeparam>
+        /// <returns>The numeric value of <paramref name="_EnumValue"/>.</returns>
+        /// <exception cref="ArgumentException">When the underlying type of <typeparamref name="E"/> has another size.</exception>
+        public static short ToShort<E>(this E _EnumValue) where E : unmanaged, Enum
         {
-#if UNITY_EDITOR
-            EnumTypeCheck<E,short>();
-#endif
-            return Unsafe.As<E,short>(ref _EnumValue);
+            CheckSize<E, short>();
+            return Unsafe.As<E, short>(ref _EnumValue);
         }
-        
+
         /// <summary>
-        /// Converts an <see cref="Enum"/> value ot its underlying <see cref="ushort"/> representation.
+        /// Reinterprets the <see cref="Enum"/> value as <see cref="ushort"/>, without boxing.
         /// </summary>
         /// <param name="_EnumValue">The value to convert.</param>
-        /// <typeparam name="E">Must be an <see cref="Enum"/>.</typeparam>
-        /// <returns>The <see cref="ushort"/> representation of the <see cref="Enum"/> value.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static ushort ToUShort<E>(this E _EnumValue) where E : Enum
+        /// <typeparam name="E">An <see cref="Enum"/> whose underlying type has the size of <see cref="ushort"/>.</typeparam>
+        /// <returns>The numeric value of <paramref name="_EnumValue"/>.</returns>
+        /// <exception cref="ArgumentException">When the underlying type of <typeparamref name="E"/> has another size.</exception>
+        public static ushort ToUShort<E>(this E _EnumValue) where E : unmanaged, Enum
         {
-#if UNITY_EDITOR
-            EnumTypeCheck<E,ushort>();
-#endif
-            return Unsafe.As<E,ushort>(ref _EnumValue);
+            CheckSize<E, ushort>();
+            return Unsafe.As<E, ushort>(ref _EnumValue);
         }
-        
+
         /// <summary>
-        /// Converts an <see cref="Enum"/> value ot its underlying <see cref="int"/> representation.
+        /// Reinterprets the <see cref="Enum"/> value as <see cref="int"/>, without boxing.
         /// </summary>
         /// <param name="_EnumValue">The value to convert.</param>
-        /// <typeparam name="E">Must be an <see cref="Enum"/>.</typeparam>
-        /// <returns>The <see cref="int"/> representation of the <see cref="Enum"/> value.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static int ToInt<E>(this E _EnumValue) where E : Enum
+        /// <typeparam name="E">An <see cref="Enum"/> whose underlying type has the size of <see cref="int"/>.</typeparam>
+        /// <returns>The numeric value of <paramref name="_EnumValue"/>.</returns>
+        /// <exception cref="ArgumentException">When the underlying type of <typeparamref name="E"/> has another size.</exception>
+        public static int ToInt<E>(this E _EnumValue) where E : unmanaged, Enum
         {
-#if UNITY_EDITOR
-            EnumTypeCheck<E,int>();
-#endif
-            return Unsafe.As<E,int>(ref _EnumValue);
+            CheckSize<E, int>();
+            return Unsafe.As<E, int>(ref _EnumValue);
         }
-        
+
         /// <summary>
-        /// Converts an <see cref="Enum"/> value ot its underlying <see cref="uint"/> representation.
+        /// Reinterprets the <see cref="Enum"/> value as <see cref="uint"/>, without boxing.
         /// </summary>
         /// <param name="_EnumValue">The value to convert.</param>
-        /// <typeparam name="E">Must be an <see cref="Enum"/>.</typeparam>
-        /// <returns>The <see cref="uint"/> representation of the <see cref="Enum"/> value.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static uint ToUInt<E>(this E _EnumValue) where E : Enum
+        /// <typeparam name="E">An <see cref="Enum"/> whose underlying type has the size of <see cref="uint"/>.</typeparam>
+        /// <returns>The numeric value of <paramref name="_EnumValue"/>.</returns>
+        /// <exception cref="ArgumentException">When the underlying type of <typeparamref name="E"/> has another size.</exception>
+        public static uint ToUInt<E>(this E _EnumValue) where E : unmanaged, Enum
         {
-#if UNITY_EDITOR
-            EnumTypeCheck<E,uint>();
-#endif
-            return Unsafe.As<E,uint>(ref _EnumValue);
+            CheckSize<E, uint>();
+            return Unsafe.As<E, uint>(ref _EnumValue);
         }
-        
+
         /// <summary>
-        /// Converts an <see cref="Enum"/> value ot its underlying <see cref="long"/> representation.
+        /// Reinterprets the <see cref="Enum"/> value as <see cref="long"/>, without boxing.
         /// </summary>
         /// <param name="_EnumValue">The value to convert.</param>
-        /// <typeparam name="E">Must be an <see cref="Enum"/>.</typeparam>
-        /// <returns>The <see cref="long"/> representation of the <see cref="Enum"/> value.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static long ToLong<E>(this E _EnumValue) where E : Enum
+        /// <typeparam name="E">An <see cref="Enum"/> whose underlying type has the size of <see cref="long"/>.</typeparam>
+        /// <returns>The numeric value of <paramref name="_EnumValue"/>.</returns>
+        /// <exception cref="ArgumentException">When the underlying type of <typeparamref name="E"/> has another size.</exception>
+        public static long ToLong<E>(this E _EnumValue) where E : unmanaged, Enum
         {
-#if UNITY_EDITOR
-            EnumTypeCheck<E,long>();
-#endif
-            return Unsafe.As<E,long>(ref _EnumValue);
+            CheckSize<E, long>();
+            return Unsafe.As<E, long>(ref _EnumValue);
         }
-        
+
         /// <summary>
-        /// Converts an <see cref="Enum"/> value ot its underlying <see cref="ulong"/> representation.
+        /// Reinterprets the <see cref="Enum"/> value as <see cref="ulong"/>, without boxing.
         /// </summary>
         /// <param name="_EnumValue">The value to convert.</param>
-        /// <typeparam name="E">Must be an <see cref="Enum"/>.</typeparam>
-        /// <returns>The <see cref="ulong"/> representation of the <see cref="Enum"/> value.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static ulong ToULong<E>(this E _EnumValue) where E : Enum
+        /// <typeparam name="E">An <see cref="Enum"/> whose underlying type has the size of <see cref="ulong"/>.</typeparam>
+        /// <returns>The numeric value of <paramref name="_EnumValue"/>.</returns>
+        /// <exception cref="ArgumentException">When the underlying type of <typeparamref name="E"/> has another size.</exception>
+        public static ulong ToULong<E>(this E _EnumValue) where E : unmanaged, Enum
         {
-#if UNITY_EDITOR
-            EnumTypeCheck<E,ulong>();
-#endif
-            return Unsafe.As<E,ulong>(ref _EnumValue);
+            CheckSize<E, ulong>();
+            return Unsafe.As<E, ulong>(ref _EnumValue);
         }
-        
-#if UNITY_EDITOR
+
         /// <summary>
-        /// Checks if the <see cref="Enum"/> <see cref="Type"/> <c>E</c> can be converted into the given <see cref="Type"/> <c>T</c>.
+        /// Throws when <typeparamref name="E"/> and <typeparamref name="T"/> have different sizes.
         /// </summary>
-        /// <typeparam name="E">The <see cref="Type"/> of the <see cref="Enum"/>.</typeparam>
-        /// <typeparam name="T">The target <see cref="Type"/> to convert the <see cref="Enum"/> value into.</typeparam>
-        /// <exception cref="ArgumentException">When the underlying <see cref="Type"/> of the <see cref="Enum"/> doesn't match the target <see cref="Type"/> <c>T</c>.</exception>
-        private static void EnumTypeCheck<E,T>() where E : Enum where T : unmanaged
+        /// <typeparam name="E">The <see cref="Enum"/> type.</typeparam>
+        /// <typeparam name="T">The numeric type to convert to.</typeparam>
+        /// <exception cref="ArgumentException">When the sizes differ.</exception>
+        private static void CheckSize<E, T>() where E : unmanaged, Enum where T : unmanaged
         {
             if (Unsafe.SizeOf<E>() != Unsafe.SizeOf<T>())
             {
-                var _enumType = Enum.GetUnderlyingType(typeof(E)).Name.Bold();
-                var _targetType = typeof(T).Name.Bold();
-                throw new ArgumentException($"The Enum: [{typeof(E).Name.Bold()}] uses an [{_enumType}] as its underlying Type and can't be converted into a [{_targetType}].");
+                throw new ArgumentException($"The Enum {typeof(E).Name.Bold()} uses {Enum.GetUnderlyingType(typeof(E)).Name.Bold()} as its underlying type and can't be converted into {typeof(T).Name.Bold()}.");
             }
         }
-#endif
+        #endregion
+
+        #region Types
+        /// <summary>
+        /// Caches the names of the values of <typeparamref name="E"/>.
+        /// </summary>
+        /// <typeparam name="E">The <see cref="Enum"/> type.</typeparam>
+        private static class EnumNames<E> where E : unmanaged, Enum
+        {
+            /// <summary>
+            /// The name of every defined value; a value with several names keeps one of them.
+            /// </summary>
+            internal static readonly Dictionary<E, string> Names = CreateNames();
+
+            /// <summary>
+            /// Builds <see cref="Names"/>.
+            /// </summary>
+            /// <returns>The name of every defined value.</returns>
+            private static Dictionary<E, string> CreateNames()
+            {
+                var _names = new Dictionary<E, string>();
+
+                foreach (var _field in typeof(E).GetFields(BindingFlags.Public | BindingFlags.Static))
+                {
+                    _names.TryAdd((E)_field.GetValue(null), _field.Name);
+                }
+
+                return _names;
+            }
+        }
         #endregion
     }
 }
