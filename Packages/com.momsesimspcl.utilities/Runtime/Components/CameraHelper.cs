@@ -1,118 +1,100 @@
 #nullable enable
-#if MOMSESIMSPCL_UI_MODULE
 using System;
 using UnityEngine;
+#if !UNITY_EDITOR
+using UnityEngine.PlayerLoop;
+#endif
 
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Contains helper methods and an instance of the <see cref="UnityEngine.Camera"/>. <br/>
-    /// <b>Must not be on the same <see cref="GameObject"/> as the <see cref="UnityEngine.Camera"/> <see cref="Component"/>, this <see cref="Component"/> must be a child of the <see cref="Camera.main"/> <see cref="UnityEngine.Camera"/> <see cref="GameObject"/> in the scene.</b>
+    /// Raises <see cref="ScreenSizeChanged"/> when <see cref="Screen.width"/> or <see cref="Screen.height"/> changes, e.g. for <see cref="Letterbox"/>. <br/>
+    /// <i>Starts checking once per frame, one comparison, when the first handler subscribes. In the editor it checks on <see cref="UnityEditor.EditorApplication.update"/>, also in Edit Mode; in players before <see cref="PreLateUpdate"/>'s systems end.</i> <br/>
+    /// <b>Subscribers are cleared when Play Mode starts, also without a domain reload: subscribe in <c>OnEnable</c>, unsubscribe in <c>OnDisable</c>.</b>
     /// </summary>
-    [ExecuteInEditMode]
-    public sealed class CameraHelper : MonoBehaviour
+    public static class CameraHelper
     {
         #region Fields
         /// <summary>
-        /// The active <see cref="CameraHelper"/>, or <c>null</c> when none exists.
+        /// The handlers of <see cref="ScreenSizeChanged"/>.
         /// </summary>
-        private static CameraHelper? instance;
+        private static Action? screenSizeChanged;
         /// <summary>
-        /// <see cref="Screen"/>.<see cref="Screen.width"/>.
+        /// The screen size at the last check.
         /// </summary>
-        private int width = Screen.width;
+        private static Vector2Int screenSize;
         /// <summary>
-        /// <see cref="Screen"/>.<see cref="Screen.height"/>.
+        /// Whether the per-frame check runs.
         /// </summary>
-        private int height = Screen.height;
-        /// <summary>
-        /// Reference to the <see cref="UnityEngine.Camera"/> in the scene.
-        /// </summary>
-#pragma warning disable CS0108, CS0114
-        private Camera camera;
-#pragma warning restore CS0108, CS0114
-        #endregion
-        
-        #region Properties
-        /// <summary>
-        /// <see cref="camera"/>.
-        /// </summary>
-        public static Camera Camera => instance!.camera;
+        private static bool installed;
         #endregion
 
         #region Events
         /// <summary>
-        /// Is fired when the aspect ratio of the <see cref="camera"/> changes.
+        /// Raised once per change of the screen size, after the change.
         /// </summary>
-        public static event Action OnAspectRatioChanged;
-        #endregion
-        
-        #region Methods
-        private void Awake()
+        public static event Action ScreenSizeChanged
         {
-            // Inlined from the removed SingletonMonoBehaviour; replaced by a plain screen-size watcher in a later version.
-            if (instance && instance != this)
+            add
             {
-                if (Application.isPlaying)
-                {
-                    Destroy(base.gameObject);
-                }
-                
+                Install();
+                screenSizeChanged += value;
+            }
+            remove => screenSizeChanged -= value;
+        }
+        #endregion
+
+        #region Methods
+        /// <summary>
+        /// Starts the per-frame check.
+        /// </summary>
+        private static void Install()
+        {
+            if (installed)
+            {
                 return;
             }
-            
-            instance = this;
-            this.camera = base.GetComponentInParent<Camera>();
-            
-            if (!base.GetComponent<Camera>()) // Must not be "is", otherwise this will return "false" for some reason.
-            {
-                var _canvas = base.GetComponent<Canvas>();
-                
-                if (!_canvas) // Must not be "is", must be "==".
-                {
-                    _canvas = base.gameObject.AddComponent<Canvas>();
-                }
-                
-                _canvas.renderMode = RenderMode.ScreenSpaceCamera;
-                _canvas.worldCamera = this.camera;
-            }
+
+            installed = true;
+            screenSize = new Vector2Int(Screen.width, Screen.height);
 #if UNITY_EDITOR
-            else
-            {
-                Debug.LogWarning($"{nameof(CameraHelper)} must not be on the same GameObject as the Camera, it must be a child of the Camera GameObject.");
-                base.Invoke(nameof(DestroyThis), float.Epsilon);
-            }
+            UnityEditor.EditorApplication.update += Check;
+#else
+            PlayerLoopHelper.TryAdd(typeof(PreLateUpdate), typeof(CameraHelper), Check);
 #endif
         }
 
-#if UNITY_EDITOR
         /// <summary>
-        /// Destroy this component.
+        /// Raises <see cref="ScreenSizeChanged"/> if the screen size changed since the last check.
         /// </summary>
-        private void DestroyThis() => DestroyImmediate(this);
-#endif
-        private void OnDestroy()
+        private static void Check()
         {
-            if (instance == this)
-            {
-                instance = null;
-            }
+            Check(new Vector2Int(Screen.width, Screen.height));
         }
-        
-        private void OnRectTransformDimensionsChange()
-        {
-            var _width = Screen.width;
-            var _height = Screen.height;
 
-            if (_width != this.width || _height != this.height)
+        /// <summary>
+        /// Raises <see cref="ScreenSizeChanged"/> if <c>_ScreenSize</c> differs from the last checked size.
+        /// </summary>
+        /// <param name="_ScreenSize">The current screen size in pixels.</param>
+        internal static void Check(Vector2Int _ScreenSize)
+        {
+            if (_ScreenSize == screenSize)
             {
-                this.width = _width;
-                this.height = _height;
-                
-                OnAspectRatioChanged?.Invoke();
+                return;
             }
+
+            screenSize = _ScreenSize;
+            screenSizeChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Clears the subscribers when Play Mode starts, so a handler that never unsubscribed doesn't survive into the next session.
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetSubscribers()
+        {
+            screenSizeChanged = null;
         }
         #endregion
     }
 }
-#endif

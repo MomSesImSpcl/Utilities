@@ -20,11 +20,6 @@
             "define": "MOMSESIMSPCL_UGUI"
         },
         {
-            "name": "com.unity.modules.ui",
-            "expression": "1.0.0",
-            "define": "MOMSESIMSPCL_UI_MODULE"
-        },
-        {
             "name": "com.unity.modules.animation",
             "expression": "1.0.0",
             "define": "MOMSESIMSPCL_ANIMATION"

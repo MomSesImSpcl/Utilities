@@ -5,18 +5,19 @@ using UnityEngine;
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Displays the current fps in a <see cref="TextMeshProUGUI"/> <see cref="Component"/>.
+    /// Shows the frames per second, smoothed by <see cref="FPSCounter"/>, in the <see cref="TextMeshProUGUI"/> on its <see cref="GameObject"/>. <br/>
+    /// <i>Updates the text only when the rounded value changes, without allocating. Needs <c>com.unity.ugui</c>.</i>
     /// </summary>
     [RequireComponent(typeof(TextMeshProUGUI))]
     public sealed class FPS : MonoBehaviour
     {
         #region Fields
         /// <summary>
-        /// The <see cref="TextMeshProUGUI"/> <see cref="Component"/> that displays the FPS.
+        /// The text that shows the value.
         /// </summary>
         private TextMeshProUGUI fpsText;
         /// <summary>
-        /// <see cref="FPSCounter"/>.
+        /// Measures the smoothed frame rate.
         /// </summary>
         private FPSCounter fpsCounter;
         /// <summary>
@@ -26,11 +27,17 @@ namespace MomSesImSpcl.Utilities
         #endregion
         
         #region Methods
+        /// <summary>
+        /// Gets the text component.
+        /// </summary>
         private void Awake()
         {
             this.fpsText = base.GetComponent<TextMeshProUGUI>();
         }
 
+        /// <summary>
+        /// Measures the frame and updates the text when the rounded value changed.
+        /// </summary>
         private void Update()
         {
             this.fpsCounter.Update(Time.unscaledDeltaTime);

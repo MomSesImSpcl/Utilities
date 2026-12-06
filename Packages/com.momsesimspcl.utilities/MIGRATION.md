@@ -11,7 +11,7 @@ v5 turns the library into the UPM package `com.momsesimspcl.utilities` with no t
 | Assembly `MomSesImSpcl` (asmdef GUID `682192562fa5113408a38b895f98338f`, kept) | `MomSesImSpcl.Utilities` |
 | Assembly `MomSesImSpclEditor` | `MomSesImSpcl.Utilities.Editor` |
 | — | `MomSesImSpcl.Utilities.Odin` and `MomSesImSpcl.Utilities.Odin.Editor`: compiled only when `ODIN_INSPECTOR` is defined |
-| Hand-set scripting defines `TMP`, `ANIMATION`, `DOTWEEN`, `FMOD`, `UNITASK`, `ZLINQ`, `NETCODE`, `REWIRED`, `ACTK_IS_HERE`, `STEAMWORKS_NET`, `VR_BUILD` | None. Code that needs an optional Unity package compiles when the package is installed (`versionDefines`): `com.unity.ugui` (FPS, Letterbox, TMP and Selectable extensions), `com.unity.modules.ui` (CameraHelper), `com.unity.modules.animation` (AnimatorExtensions), `com.unity.modules.particlesystem` (ColorOverLifetimeExtensions). |
+| Hand-set scripting defines `TMP`, `ANIMATION`, `DOTWEEN`, `FMOD`, `UNITASK`, `ZLINQ`, `NETCODE`, `REWIRED`, `ACTK_IS_HERE`, `STEAMWORKS_NET`, `VR_BUILD` | None. Code that needs an optional Unity package compiles when the package is installed (`versionDefines`): `com.unity.ugui` (FPS, TMP and Selectable extensions), `com.unity.modules.animation` (AnimatorExtensions), `com.unity.modules.particlesystem` (ColorOverLifetimeExtensions). |
 | Required packages: Mathematics, Collections, Burst, Netcode, TextMeshPro | Required: `com.unity.mathematics` only. |
 
 ## Namespaces *(PR 1)*
@@ -56,7 +56,7 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 
 | Removed | Note |
 |---|---|
-| `SingletonMonoBehaviour<T>`, `InitializationMethod` | `CameraHelper` no longer derives from it; it keeps its static `Camera` and `OnAspectRatioChanged` for now. |
+| `SingletonMonoBehaviour<T>`, `InitializationMethod` | `CameraHelper` no longer derives from it; see *Components and editor (group F PR)*. |
 | `CustomEventTrigger`, `CustomEventTriggerEditor`, `IFlag` | Use `UnityEngine.EventSystems.EventTrigger`. |
 | `SwingingLineRenderer`, `IEventNotifier` | Demo component. |
 | `IInit<P>` | Unused. |
@@ -73,9 +73,9 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 | v4 | v5 |
 |---|---|
 | `SelectableEntry<V>`, `SelectableEntries<V>`, `ReadonlySelectableEntry<V>`, `ReadonlySelectableEntries<V>` | Assembly `MomSesImSpcl.Utilities.Odin` (same namespace, `MomSesImSpcl.Utilities`). |
-| `ProgressBar`, `ChildLabelDrawer`, `SerializedTupleDrawer<T>`, `ReadonlySelectableEntryDrawer` | Assembly `MomSesImSpcl.Utilities.Odin.Editor`. |
+| `ChildLabelDrawer` (Odin), `SerializedTupleDrawer<T>`, `ReadonlySelectableEntryDrawer` | Assembly `MomSesImSpcl.Utilities.Odin.Editor`. `ProgressBar` and a plain `ChildLabelDrawer` are back in `MomSesImSpcl.Utilities.Editor` (group F). |
 | `ChildLabelAttribute`, `TupleLabelsAttribute` | Now compiled without Odin too. |
-| `RuntimeInitializeOnLoadOrder.txt` | `Documentation~/RuntimeInitializeOnLoadOrder.md` (to be fact-checked). |
+| `RuntimeInitializeOnLoadOrder.txt` | `Documentation~/RuntimeInitializeOnLoadOrder.md`, corrected (group F). |
 
 ## Removed members *(PR 1)*
 
@@ -111,7 +111,7 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 | `Math` | `CeilAbsolute` | `Mathf.Ceil(Mathf.Abs(x))` |
 | `CombinedBindingFlags` | `PublicInstanceFlattened`, `PublicInstanceFlattenedIgnoreCase`, `NonPublicInstanceFlattened`, `NonPublicInstanceFlattenedIgnoreCase`, `AllInstanceFlattened`, `AllInstanceFlattenedIgnoreCase` | `FlattenHierarchy` only affects static members; use the non-flattened value. |
 | `PlatformDetector` | `InputSource`, `GetInputSource`, `TVOSDeviceFamilyOverride` | Read the input actually in use from the Input System. tvOS now always maps to `DeviceFamily.Console`. |
-| `PositionViewer` | Odin button `Center` | Returns with the `TransformViewer` rewrite. |
+| `PositionViewer` | Odin button `Center` | Dropped: `TransformViewer` (group F) only shows values. |
 
 ## Behaviour changes *(PR 1)*
 
@@ -441,3 +441,45 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 - `StateNameToHash` called `HasState` with layer `-1` before checking the layer (it returns false, so an unknown layer was reported as an unknown state).
 - `MaterialExtensions` used `HasProperty`, true for a property of any type, so reading a float property as `int` succeeded with a wrong value.
 - `RectTransform.WorldCorner` rents no array any more.
+
+## Components and editor *(group F PR)*
+
+### Renamed and merged
+
+| v4 | v5 |
+|---|---|
+| `PositionViewer`, `RotationViewer` (+ `PositionViewerEditor`, `RotationViewerEditor`) | `TransformViewer` (+ internal `TransformViewerEditor`). It stores nothing; its editor shows every value read-only. Existing `PositionViewer` components become `TransformViewer` (same script GUID); `RotationViewer` components become *Missing Script*: add a `TransformViewer`. |
+| `ElementNamesDrawer` | Merged into `ElementNameDrawer`, which draws both attributes. |
+| `CameraHelper.OnAspectRatioChanged` | `CameraHelper.ScreenSizeChanged`. |
+| `ChildLabelDrawer` (Odin) | `MomSesImSpcl.Utilities.Odin.Editor.ChildLabelDrawer`; `MomSesImSpcl.Utilities.Editor.ChildLabelDrawer` is the new plain drawer. |
+
+### Removed
+
+| Removed | Use instead |
+|---|---|
+| `EditorMonoBehaviour` | Unity's built-in `EditorOnly` tag, which strips the `GameObject` from player builds. |
+| `CameraHelper.Camera` | `Camera.main` (cached by Unity). |
+| `CameraHelper` as a component | It is a static class now: remove the component from the camera's child; the hidden `Canvas` it added is not needed. |
+| `Letterbox.borders`, `Letterbox.color`, the bar `Image`s and the required `Canvas` | `Letterbox` goes on the `Camera` and narrows `Camera.rect`; the bars show what is behind the viewport. Delete the old bar images. |
+| `IsExternalInit` | The package no longer uses `init`. If your code does, add your own `internal` `System.Runtime.CompilerServices.IsExternalInit`. |
+
+### Changed behaviour
+
+- `EditorComponent` (and `InspectorComment`, `AngleFinder`, `TransformViewer`) are removed from scenes at build time; the runtime `Awake` check stays for objects instantiated at runtime. `DevelopmentMonoBehaviour` still destroys its object in `Awake` in non-development builds (it checks only `Debug.isDebugBuild`, which is true in the editor): Unity's build cache reuses an unchanged scene across Development and non-Development builds, so build-time stripping would be wrong.
+- `Letterbox` sets `Camera.rect` and resets it to the full screen when disabled. The maximum aspect ratio is two `int`s, `maxAspectWidth` and `maxAspectHeight` (was a `SerializedTuple<byte>`, so set it again). Screens narrower than the maximum get the full viewport, as before (there were never top and bottom bars).
+- `CameraHelper.ScreenSizeChanged` clears its subscribers when Play Mode starts, also without a domain reload: subscribe in `OnEnable`.
+- `AngleFinder` measures counter-clockwise from the screen's right, as `Camera.ScreenAngleTo` does; it no longer adds an `InspectorComment`.
+- `ProgressBar` is a plain serializable class without Odin, drawn as one bar with the steps and the remaining time. `Value` is clamped to `Max`; `InProgress` is a public property.
+- `AsEnumDrawer` draws `[Flags]` enums as a flags field, shows mixed values, and draws a warning instead of throwing for a non-integer field or a non-enum type.
+- `ElementNameDrawer` labels nested collections by the innermost index, keeps the default label outside a collection and past the last name, and gives expanded elements their full height.
+- `ChildLabelAttribute` has a plain drawer, so it works without Odin.
+
+### Fixed
+
+- `AngleFinder` passed GUI coordinates (y down) to `ScreenToWorldPoint` (y up), so the target was mirrored about the screen's horizontal center; each `OnEnable` added another `InspectorComment`.
+- `ProgressBar` never showed the remaining time.
+- `ElementNameDrawer`/`ElementNamesDrawer` drew expanded elements over the next ones, used the outer index in nested collections and used exceptions for control flow on every repaint.
+- `AsEnumDrawer` threw on every repaint for unsupported fields.
+- `Letterbox` threw `IndexOutOfRangeException` with no bar images and sized the bars in screen pixels inside a scaled canvas.
+- The `com.unity.modules.ui` version define is gone: nothing needs it.
+

@@ -4,28 +4,29 @@ using UnityEngine;
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Used to annotate elements with a custom name in the Unity inspector.
+    /// Labels every element of an array or <see cref="System.Collections.Generic.List{T}"/> field with the same name in the Inspector, e.g. "Wave 0", "Wave 1". <br/>
+    /// <i>For a different name per element use <see cref="ElementNamesAttribute"/>.</i>
     /// </summary>
     [Conditional("UNITY_EDITOR")]
     public sealed class ElementNameAttribute : PropertyAttribute
     {
         #region Properties
         /// <summary>
-        /// The custom name to display for the annotated element in the Unity inspector.
+        /// The name of each element.
         /// </summary>
         internal string ElementName { get; }
         /// <summary>
-        /// Indicates whether the index of the element should be displayed alongside its custom name in the Unity inspector.
+        /// Whether the index follows the name.
         /// </summary>
         internal bool DisplayIndex { get; }
         #endregion
-        
+
         #region Constructors
         /// <summary>
-        /// <see cref="ElementNameAttribute"/>.
+        /// Labels every element with <c>_ElementName</c>.
         /// </summary>
-        /// <param name="_ElementName"><see cref="ElementName"/>.</param>
-        /// <param name="_DisplayIndex"><see cref="DisplayIndex"/>.</param>
+        /// <param name="_ElementName">The name of each element.</param>
+        /// <param name="_DisplayIndex">True to show the index after the name, false otherwise.</param>
         public ElementNameAttribute(string _ElementName, bool _DisplayIndex = true)
         {
             this.ElementName = _ElementName;

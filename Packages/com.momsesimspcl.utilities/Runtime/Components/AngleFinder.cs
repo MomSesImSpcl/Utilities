@@ -1,50 +1,33 @@
-using JetBrains.Annotations;
 using UnityEngine;
 
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Helper class to find the angle of the mouse to the position of this <see cref="GameObject"/>.
+    /// Editor debug helper: while a mouse button is held in the Game view, shows the screen-space angle from this <see cref="GameObject"/> to the cursor and draws it in the Scene and Game view. <br/>
+    /// <i>Works in Edit Mode and Play Mode. Uses <see cref="Camera.main"/>. Editor-only, see <see cref="EditorComponent"/>.</i>
     /// </summary>
     [ExecuteAlways]
     public sealed class AngleFinder : EditorComponent
     {
 #if UNITY_EDITOR
         #region Inspector Fields
-        [Tooltip("The unsigned angle of the mouse position to the position of thi GameObject.")]
-        [SerializeField] private float unsignedAngle;
-        [Tooltip("The signed angle of the mouse position to the position of thi GameObject.")]
+        [Tooltip("Hold a mouse button in the Game view: the angle from this GameObject to the cursor, counter-clockwise from the screen's right, in [-180, 180].")]
         [SerializeField] private float signedAngle;
+        [Tooltip("Hold a mouse button in the Game view: the angle from this GameObject to the cursor, counter-clockwise from the screen's right, in [0, 360).")]
+        [SerializeField] private float unsignedAngle;
         #endregion
-        
+
         #region Fields
         /// <summary>
-        /// <see cref="InspectorComment"/>.
-        /// </summary>
-        private InspectorComment inspectorComment;
-        /// <summary>
-        /// <see cref="Camera"/>.<see cref="Camera.main"/>.
-        /// </summary>
-        [CanBeNull] private new Camera camera;
-        /// <summary>
-        /// Will be <c>true</c> when any mouse button is pressed.
+        /// True while a mouse button is held in the Game view.
         /// </summary>
         private bool mouseDown;
         #endregion
-        
-        #region Methods
-        private void OnEnable()
-        {
-            this.camera = Camera.main;
-            this.inspectorComment = base.gameObject.AddComponent<InspectorComment>();
-            this.inspectorComment.Comment = "Press any mouse button in the game view window to calculate the angle from this GameObject to the mouse.";
-        }
 
-        private void OnDestroy()
-        {
-            DestroyImmediate(this.inspectorComment);
-        }
-        
+        #region Methods
+        /// <summary>
+        /// Tracks the mouse button and, while it is held, measures and draws the angle.
+        /// </summary>
         private void OnGUI()
         {
             var _event = Event.current;
@@ -55,21 +38,25 @@ namespace MomSesImSpcl.Utilities
                 _ => this.mouseDown
             };
 
-            if (this.mouseDown && this.camera is not null)
+            var _camera = Camera.main;
+
+            if (!this.mouseDown || !_camera)
             {
-                var _transform = base.transform;
-                var _worldOrigin = _transform.position;
-                var _screenOrigin = this.camera.WorldToScreenPoint(_worldOrigin);
-                var _mousePosition = new Vector3(_event.mousePosition.x, _event.mousePosition.y, _screenOrigin.z);
-                var _target = this.camera.ScreenToWorldPoint(_mousePosition);
-                
-                var _direction = _transform.forward;
-                var _radius = Vector3.Distance(_worldOrigin, _target);
-                this.signedAngle = _worldOrigin.ScreenHeadingTo(_target);
-                this.unsignedAngle = Mathf.Repeat(this.signedAngle, 360f);
-                
-                DebugDraw.Angle(_worldOrigin, _direction, _radius, this.signedAngle, .05f);
+                return;
             }
+
+            // GUI space has y down from the top, screen space y up from the bottom.
+            var _screenPoint = new Vector2(_event.mousePosition.x, Screen.height - _event.mousePosition.y);
+            var _origin = base.transform.position;
+            var _depth = _camera.WorldToScreenPoint(_origin).z;
+            var _target = _camera.ScreenToWorldPoint(new Vector3(_screenPoint.x, _screenPoint.y, _depth));
+
+            this.signedAngle = _camera.ScreenAngleTo(_origin, _screenPoint);
+            this.unsignedAngle = Mathf.Repeat(this.signedAngle, 360f);
+
+            DebugDraw.Circle(_origin, _camera.transform.forward, Vector3.Distance(_origin, _target), Color.red, 0f);
+            DebugDraw.Sphere(_target, _camera.GetFrustumSize(_depth).y * .01f, Color.green, 0f);
+            Debug.DrawLine(_origin, _target, Color.blue);
         }
         #endregion
 #endif

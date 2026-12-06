@@ -2,10 +2,10 @@ using MomSesImSpcl.Utilities;
 using Sirenix.OdinInspector.Editor;
 using UnityEngine;
 
-namespace MomSesImSpcl.Utilities.Editor
+namespace MomSesImSpcl.Utilities.Odin.Editor
 {
     /// <summary>
-    /// <see cref="OdinAttributeDrawer{TAttribute}"/> for <see cref="ChildLabelAttribute"/>.
+    /// Odin's drawer for <see cref="ChildLabelAttribute"/>: relabels the child <see cref="ChildLabelAttribute.MemberName"/>, also one level deeper, e.g. in the elements of a collection field.
     /// </summary>
     public sealed class ChildLabelDrawer : OdinAttributeDrawer<ChildLabelAttribute>
     {
