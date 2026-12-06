@@ -1,127 +1,95 @@
-#if MOMSESIMSPCL_UGUI
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Enables letterbox bars if the <see cref="Screen"/> aspect ratio exceeds the maximum allowed one.
+    /// Narrows the viewport (<see cref="Camera.rect"/>) of its <see cref="Camera"/> so the picture never gets wider than a maximum aspect ratio, with bars on the left and right. <br/>
+    /// <i>Screens with a smaller aspect ratio get the full viewport. Updates when the screen size changes, see <see cref="CameraHelper.ScreenSizeChanged"/>.</i> <br/>
+    /// <b>Overwrites <see cref="Camera.rect"/> and resets it to the full screen when disabled. The bars show whatever is drawn outside the viewport: a camera that renders first and clears to a solid color, if the render pipeline doesn't clear it.</b>
     /// </summary>
-    [ExecuteInEditMode, RequireComponent(typeof(Canvas))]
+    [ExecuteAlways, RequireComponent(typeof(Camera))]
     public sealed class Letterbox : MonoBehaviour
     {
         #region Inspector Fields
-        [Header("References")]
-        [Tooltip("The images that will be used for the letter box bars.")]
-        [ElementNames("Left", "Top", "Right", "Bottom")]
-        [SerializeField] private Image[] borders;
-        
-        [Header("Settings")]
-        [Tooltip("The maximum aspect ratio after which letterboxing will be applied.")]
-        [TupleLabels("Width", "Height")]
-        [SerializeField] private SerializedTuple<byte> maxAspectRatio = new(21, 9);
-        [Tooltip("The color of the letterbox bars.")]
-        [SerializeField] private Color color = Color.black;
+        [Tooltip("The width part of the maximum aspect ratio, e.g. 21 for 21:9.")]
+        [SerializeField, Min(1)] private int maxAspectWidth = 21;
+        [Tooltip("The height part of the maximum aspect ratio, e.g. 9 for 21:9.")]
+        [SerializeField, Min(1)] private int maxAspectHeight = 9;
         #endregion
-        
+
+        #region Fields
+        /// <summary>
+        /// The <see cref="Camera"/> on this <see cref="GameObject"/>.
+        /// </summary>
+        private new Camera camera;
+        #endregion
+
         #region Properties
         /// <summary>
-        /// Anything above this aspect ratio will be letterboxed.
+        /// The maximum aspect ratio, width divided by height.
         /// </summary>
-        private float MaxAspect => (float)this.maxAspectRatio.Item1 / this.maxAspectRatio.Item2;
+        public float MaxAspect => (float)this.maxAspectWidth / this.maxAspectHeight;
         #endregion
-        
+
         #region Methods
-        private void Start()
-        {
-            this.AdjustLetterBoxBars();
-        }
-        
+        /// <summary>
+        /// Subscribes to screen size changes and applies the viewport.
+        /// </summary>
         private void OnEnable()
         {
-            CameraHelper.OnAspectRatioChanged += this.AdjustLetterBoxBars;
+            this.camera = base.GetComponent<Camera>();
+            CameraHelper.ScreenSizeChanged += this.Apply;
+            this.Apply();
         }
 
+        /// <summary>
+        /// Unsubscribes and gives the camera the full screen back.
+        /// </summary>
         private void OnDisable()
         {
-            CameraHelper.OnAspectRatioChanged -= this.AdjustLetterBoxBars;
-        }
-        
-        /// <summary>
-        /// Adjusts the size of the <see cref="borders"/>.
-        /// </summary>
-        private void AdjustLetterBoxBars()
-        {
-            var _currentWidth = Screen.width;
-            var _currentHeight = Screen.height;
-            var _currentAspect = (float)_currentWidth / _currentHeight;
-            
-            var _left = this.borders[0].rectTransform;
-            var _top = this.borders[1].rectTransform;
-            var _right = this.borders[2].rectTransform;
-            var _bottom = this.borders[3].rectTransform;
+            CameraHelper.ScreenSizeChanged -= this.Apply;
 
-            if (_currentAspect > this.MaxAspect)
+            if (this.camera)
             {
-                // Letterbox left/right.
-                var _contentWidth = _currentHeight * this.MaxAspect;
-                var _borderWidth = (_currentWidth - _contentWidth) / 2f;
-
-                _left.sizeDelta = new Vector2(_borderWidth, 0);
-                _right.sizeDelta = new Vector2(_borderWidth, 0);
-                _top.sizeDelta = new Vector2(0, 0);
-                _bottom.sizeDelta = new Vector2(0, 0);
-                
-                _left.gameObject.SetActive(true);
-                _right.gameObject.SetActive(true);
+                this.camera.rect = new Rect(0f, 0f, 1f, 1f);
             }
-            else
-            {
-                // No bars needed for narrower/taller screens.
-                _left.sizeDelta = Vector2.zero;
-                _right.sizeDelta = Vector2.zero;
-                _top.sizeDelta = Vector2.zero;
-                _bottom.sizeDelta = Vector2.zero;
-                
-                _left.gameObject.SetActive(false);
-                _right.gameObject.SetActive(false);
-            }
-
-            _top.gameObject.SetActive(false);
-            _bottom.gameObject.SetActive(false);
         }
-        
-#if UNITY_EDITOR
-        /// <summary>
-        /// Cached <see cref="color"/> value to detect changes.
-        /// </summary>
-        [SerializeField, HideInInspector] private Color cachedColor;
-        /// <summary>
-        /// Cached <see cref="maxAspectRatio"/> value to detect changes.
-        /// </summary>
-        [SerializeField, HideInInspector] private SerializedTuple<byte> cachedAspectRatio;
 
+        /// <summary>
+        /// Applies a changed aspect ratio from the Inspector.
+        /// </summary>
         private void OnValidate()
         {
-            if (this.color != this.cachedColor)
+            if (base.isActiveAndEnabled && this.camera)
             {
-                this.cachedColor = this.color;
-
-                foreach (var _image in this.borders)
-                {
-                    _image.color = this.color;
-                }
-            }
-
-            if (this.maxAspectRatio != this.cachedAspectRatio)
-            {
-                this.cachedAspectRatio = this.maxAspectRatio;
-                
-                UnityEditor.EditorApplication.delayCall += this.AdjustLetterBoxBars;
+                this.Apply();
             }
         }
-#endif
+
+        /// <summary>
+        /// Sets the viewport for the current screen size.
+        /// </summary>
+        private void Apply()
+        {
+            this.camera.rect = GetViewport((float)Screen.width / Mathf.Max(Screen.height, 1), this.MaxAspect);
+        }
+
+        /// <summary>
+        /// Returns the viewport that keeps the picture at most <c>_MaxAspect</c> wide, centered horizontally.
+        /// </summary>
+        /// <param name="_ScreenAspect">The aspect ratio of the screen, width divided by height.</param>
+        /// <param name="_MaxAspect">The maximum aspect ratio of the picture.</param>
+        /// <returns>The viewport in normalized screen coordinates.</returns>
+        internal static Rect GetViewport(float _ScreenAspect, float _MaxAspect)
+        {
+            if (_ScreenAspect <= _MaxAspect)
+            {
+                return new Rect(0f, 0f, 1f, 1f);
+            }
+
+            var _width = _MaxAspect / _ScreenAspect;
+            return new Rect((1f - _width) / 2f, 0f, _width, 1f);
+        }
         #endregion
     }
 }
-#endif
