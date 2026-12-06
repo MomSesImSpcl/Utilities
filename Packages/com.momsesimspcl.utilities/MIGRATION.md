@@ -302,6 +302,9 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 | `TimeResolution.MilliSeconds`, `MicroSeconds`, `NanoSeconds` | `Milliseconds`, `Microseconds`, `Nanoseconds` | .NET naming. |
 | `Benchmark.GetTime`, `GetSeconds`, `GetMilliSeconds`, `GetMicroSeconds`, `GetNanoSeconds`, `GetTicks`, `GetTimeAndMemory` | `Benchmark.Start(TimeResolution resolution = Auto)` | `using (Benchmark.Start()) { ... }` still logs at the end of the block. |
 | `FPSCounter.FloatFPS()`, `IntFPS()` | `FPSCounter.Update(unscaledDeltaTime)` once per frame, then `Fps` / `RoundedFps` | See *Fixed*. |
+| `Filename` (`EscapeFilename`, `UnescapeFilename`) | `FilenameEscaper` (`Escape`, `Unescape`) | See *Changed behaviour*. |
+| `CallerInfo.GetCallerInfo()` | `CallerInfo.Capture()` | `CallerInfo` is a `readonly struct` with `FilePath`, `MemberName` and `LineNumber`; the text is built only by `ToString()`. |
+| `UnityLogger.EnableLogger(params LogType[] exclude)` | `UnityLogger.Start(params LogType[] exclude)` or `Start(filePath, params LogType[] exclude)` | Starts immediately; new `Stop()`, `IsRunning`, `FilePath`. |
 
 ### Removed
 
@@ -322,7 +325,8 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 | `MathFx.SmoothSin` | `Easing.SineWave(t)`. |
 | `Vector2`/`Vector3` overloads of the `MathFx` curves | `Vector3.LerpUnclamped(a, b, Easing.X(t))`. |
 | `Vector2`/`Vector3` overloads of `MathFx.SmoothClamp` | `MathUtility.SmoothClamp` per component. |
-| `Benchmark.Run` | The Unity Performance Testing package's `Measure.Method` (warm-up, iterations, main thread). See the PR for the open decision. |
+| `Benchmark.Run` | The Unity Performance Testing package (`com.unity.test-framework.performance`, built into Unity 6000.6): `Measure.Method(...).WarmupCount(...).MeasurementCount(...).GC().Run()` in a `[Test, Performance]`, on the main thread. `Tests/Performance` has examples. |
+| `CallerInfo` implicit conversion to `string`, `CallerInfo.FormatCallerInfo` | `ToString()`, `ToString(bool hyperlink)`. |
 | `PlatformDetector.Platform.WindowsHandheld` | Windows 10 Mobile is gone; Universal Windows Platform reports `Platform.Windows`. The values after `Server` move down by one. |
 
 ### Changed signatures
@@ -349,6 +353,9 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 - `PlayerLoopHelper.TryAdd` finds the parent at any depth (e.g. `Update.ScriptRunBehaviourUpdate`), returns false instead of logging when the parent is missing, and returns false when the type is already in the loop (v4 added a second copy). In the editor, systems added in Play Mode are removed when Play Mode exits; v4's stayed and kept running in Edit Mode.
 - `PlatformDetector.GetCurrentPlatform` returns `Platform.Editor` in the editor, whatever the build target, and `Platform.Server` for Dedicated Server builds; Switch 2 reports `Platform.Switch`. In Web builds, `GetCurrentDeviceFamily` uses `Application.isMobilePlatform`.
 - `Benchmark` no longer forces a garbage collection at the start (v4's `GetTimeAndMemory` stalled the frame). The memory figure is the growth of the managed heap (`GC.GetTotalMemory`), counted over all threads; it drops when a collection runs in between. Unity's Mono has no per-thread allocation counter. `default(Benchmark)` reports nothing instead of the time since timestamp 0.
+- `FilenameEscaper` escapes the same characters on every platform: control characters, `< > : " / \ | ? *`, and `$`, the escape character itself. v4 used `Path.GetInvalidFileNameChars()`, so a name escaped on macOS or Linux could still be invalid on Windows. `Unescape` keeps a `$` that doesn't start a `$XX$` sequence instead of throwing `FormatException`.
+- `CallerInfo.ToString()` reads `File.cs:42 Member`; v4 wrote `File.Member:42`, presenting the file name as a class name. In the editor it is still a Console link.
+- `UnityLogger` writes to `Application.persistentDataPath/Log.txt` by default (v4: next to `Application.dataPath`, read-only on Android, iOS and signed macOS apps), synchronously and in order on the logging thread (v4 used `async void`, which could reorder entries). It stops on `Application.quitting`, which in the editor also fires when Play Mode exits.
 - `RichTextColor` tags use lowercase names (`<color=red>`), as Unity's documentation lists them; v4 wrote `<color=Red>`.
 - `EditorConsole.Clear` throws `InvalidOperationException` when Unity's internal `LogEntries.Clear` is missing, instead of a `NullReferenceException`.
 
@@ -367,3 +374,5 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 - `FPSCounter` advanced the average on every read, so reading twice per frame counted that frame twice; it started from a frame time of 0, so the first frames read up to ten times too high; the smoothing depended on the frame rate. `Update` now weights each frame by its duration (time constant `smoothingSeconds`, default 0.5 s) and the first frame sets the average. The `FPS` component sets its text only when the rounded value changes.
 - `PlatformDetector`: the editor reported the build target's platform; the WebGL branch imported `IsMobileDevice` from a `.jslib` the package doesn't ship (link error).
 - `PlayerLoopHelper.AddStaticLoop` searched only the top-level phases.
+- `Filename.EscapeFilename` didn't escape `$`, so `a$41$b` came back from `UnescapeFilename` as `aAb`; `UnescapeFilename` threw `FormatException` on names such as `$name$.txt`.
+- `UnityLogger` opened its file without truncating, so a shorter log kept the tail of the previous one; it never unsubscribed, so with domain reload off every Play wrote each message once more and the old subscription hit the closed file; a failing write logged an exception, which it tried to write again, without end. Now a failed write stops the logger first, then reports the error once.
