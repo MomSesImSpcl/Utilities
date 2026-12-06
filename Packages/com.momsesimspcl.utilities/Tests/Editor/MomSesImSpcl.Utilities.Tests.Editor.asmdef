@@ -5,6 +5,8 @@
         "MomSesImSpcl.Utilities",
         "MomSesImSpcl.Utilities.Editor",
         "Unity.Mathematics",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
@@ -21,6 +23,12 @@
     "defineConstraints": [
         "UNITY_INCLUDE_TESTS"
     ],
-    "versionDefines": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.ugui",
+            "expression": "2.0.0",
+            "define": "MOMSESIMSPCL_UGUI"
+        }
+    ],
     "noEngineReferences": false
 }

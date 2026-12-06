@@ -1,5 +1,5 @@
 #if MOMSESIMSPCL_UGUI
-using JetBrains.Annotations;
+#nullable enable
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
@@ -12,58 +12,66 @@ namespace MomSesImSpcl.Utilities
     {
         #region Methods
         /// <summary>
-        /// Find the next <see cref="Selectable.interactable"/> <see cref="Selectable"/> in the given <see cref="MoveDirection"/>.
+        /// Follows the navigation of <c>_Selectable</c> in <c>_Direction</c> until it reaches an interactable, active <see cref="Selectable"/>. <br/>
+        /// <i>Interactable by <see cref="Selectable.IsInteractable"/>, which also respects <see cref="UnityEngine.CanvasGroup.interactable"/>.</i>
         /// </summary>
-        /// <param name="_Selectable">The <see cref="Selectable"/> from where to find the next <see cref="Selectable"/>.</param>
-        /// <param name="_Direction">The direction to search the next <see cref="Selectable"/>.</param>
-        /// <returns>The next <see cref="Selectable"/> that is <see cref="Selectable.interactable"/>, or <c>null</c> if no <see cref="Selectable"/> could be found.</returns>
-        [CanBeNull]
-        public static Selectable GetNextActive(this Selectable _Selectable, MoveDirection _Direction)
+        /// <param name="_Selectable">The <see cref="Selectable"/> to start from.</param>
+        /// <param name="_Direction">The direction to follow.</param>
+        /// <returns>The found <see cref="Selectable"/>; <c>_Selectable</c> itself if the navigation leads back to it; <c>null</c> if the navigation ends or loops without a match.</returns>
+        public static Selectable? FindNextInteractable(this Selectable _Selectable, MoveDirection _Direction)
         {
-            return _Selectable.GetNextActive(_Direction, out _);
+            return _Selectable.FindNextInteractable(_Direction, out _);
         }
-        
-        /// <summary>
-        /// Find the next <see cref="Selectable.interactable"/> <see cref="Selectable"/> in the given <see cref="MoveDirection"/>.
-        /// </summary>
-        /// <param name="_Selectable">The <see cref="Selectable"/> from where to find the next <see cref="Selectable"/>.</param>
-        /// <param name="_Direction">The direction to search the next <see cref="Selectable"/>.</param>
-        /// <param name="_Previous">The <see cref="Selectable"/> that came before the returned <see cref="Selectable"/> in the given <see cref="MoveDirection"/>.</param>
-        /// <returns>The next <see cref="Selectable"/> that is <see cref="Selectable.interactable"/>, or <c>null</c> if no <see cref="Selectable"/> could be found.</returns>
-        [CanBeNull]
-        public static Selectable GetNextActive(this Selectable _Selectable, MoveDirection _Direction, out Selectable _Previous)
+
+        /// <inheritdoc cref="FindNextInteractable(Selectable, MoveDirection)"/>
+        /// <param name="_Selectable">The <see cref="Selectable"/> to start from.</param>
+        /// <param name="_Direction">The direction to follow.</param>
+        /// <param name="_Previous">The <see cref="Selectable"/> visited just before the returned one, or the last one visited when none is found.</param>
+        public static Selectable? FindNextInteractable(this Selectable _Selectable, MoveDirection _Direction, out Selectable _Previous)
         {
             _Previous = _Selectable;
-            
-            while (true)
+
+            // Every Selectable can be visited at most once before the walk must be in a loop.
+            for (var i = Selectable.allSelectableCount; i >= 0; i--)
             {
-                var _nextSelectable = _Direction switch
+                var _next = _Direction switch
                 {
                     MoveDirection.Left => _Previous.FindSelectableOnLeft(),
                     MoveDirection.Up => _Previous.FindSelectableOnUp(),
                     MoveDirection.Right => _Previous.FindSelectableOnRight(),
                     MoveDirection.Down => _Previous.FindSelectableOnDown(),
-                    _ => _Previous
+                    _ => null
                 };
-                
-                if (!_nextSelectable)
+
+                if (_next == null)
                 {
                     return null;
                 }
-                
-                if (_nextSelectable.interactable && _nextSelectable.gameObject.activeInHierarchy)
+
+                if (_next == _Selectable)
                 {
-                    return _nextSelectable;
+                    return IsUsable(_Selectable) ? _Selectable : null;
                 }
-                
-                // In case of a navigation loop.
-                if (_nextSelectable == _Selectable)
+
+                if (IsUsable(_next))
                 {
-                    return _Selectable.interactable ? _Selectable : null;
+                    return _next;
                 }
-                
-                _Previous = _nextSelectable;
+
+                _Previous = _next;
             }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Checks if a <see cref="Selectable"/> can be selected.
+        /// </summary>
+        /// <param name="_Selectable">The <see cref="Selectable"/> to check.</param>
+        /// <returns>True if <c>_Selectable</c> is interactable and active in the hierarchy, false otherwise.</returns>
+        private static bool IsUsable(Selectable _Selectable)
+        {
+            return _Selectable.IsInteractable() && _Selectable.gameObject.activeInHierarchy;
         }
         #endregion
     }
