@@ -26,6 +26,8 @@ Decision 13 brings the integrations back: each one lives in its own assembly `Mo
 
 Recommendations are marked ✓. Numbers are referenced in the per-plugin sections below.
 
+**Owner decisions (2026-12-06):** Mark accepted every ✓ recommendation, G1–G24. Result: two integration assemblies (`MomSesImSpcl.Utilities.Netcode`, `MomSesImSpcl.Utilities.FMOD`), ObscuredXxx support in the shared `AsEnumDrawer` through conversion operators, and README/`MIGRATION.md` notes for everything dropped.
+
 **DOTween**
 - G1. TweenExtensions: ✓ replace with DOTween's built-ins (`OnKill`, `onComplete +=`), or keep two null-safe fluent helpers.
 - G2. CameraShake: ✓ keep dropped (decision 6; `Camera.DOShakePosition` and Cinemachine Impulse cover it), or restore as a DOTween-only component (rewrite).
