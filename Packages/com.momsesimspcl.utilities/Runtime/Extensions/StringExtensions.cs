@@ -25,13 +25,12 @@ namespace MomSesImSpcl.Utilities
         /// </summary>
         private static readonly Regex richTextTag = new(@"</?(?:b|i|u|s|sub|sup|mark|size|color|alpha|font|material|quad|sprite|style|link|a|noparse|align|cspace|indent|line-height|line-indent|lowercase|uppercase|smallcaps|mspace|margin|nobr|pos|rotate|voffset|width|gradient)(?:[\s=][^>]*)?/?>|<#[0-9a-fA-F]{3,8}>", RegexOptions.IgnoreCase);
         /// <summary>
-        /// Matches the HTML ruby markup removed by <see cref="RemoveRubyText"/>.
+        /// Matches the HTML ruby markup removed by <see cref="RemoveRubyText"/>, in this order: <br/>
+        /// <c>rtc</c> elements with their content, up to <c>&lt;/rtc&gt;</c> or <c>&lt;/ruby&gt;</c>; <br/>
+        /// <c>rt</c> and <c>rp</c> elements with their content, up to their end tag or, where HTML lets it be left out, the next <c>rt</c>, <c>rp</c> or <c>rtc</c>, <c>&lt;/rtc&gt;</c> or <c>&lt;/ruby&gt;</c>; <br/>
+        /// any other <c>ruby</c>, <c>rb</c>, <c>rtc</c>, <c>rt</c> or <c>rp</c> tag, without its content.
         /// </summary>
-        private static readonly Regex rubyMarkup = new("</?ruby.*?>|</?rb>|<rp>.*?</rp>|<rt>.*?</rt>", RegexOptions.Singleline);
-        /// <summary>
-        /// Matches the opening and closing <c>b</c>, <c>i</c>, <c>u</c> and <c>a</c> tags changed by <see cref="EscapeRichText"/>.
-        /// </summary>
-        private static readonly Regex escapableTag = new(@"(</?)([biua])((?:\s+[^>]*?)?(?:>|$))");
+        private static readonly Regex rubyMarkup = new(@"<rtc\b[^>]*>.*?(?:</rtc\s*>|(?=</ruby\s*>)|\z)|<(rt|rp)\b[^>]*>.*?(?:</\1\s*>|(?=<(?:rtc|rt|rp)\b|</(?:rtc|ruby)\s*>)|\z)|</?(?:ruby|rb|rtc|rt|rp)\b[^>]*>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
         #endregion
 
         #region Methods
@@ -81,26 +80,14 @@ namespace MomSesImSpcl.Utilities
         }
 
         /// <summary>
-        /// Escapes the <c>b</c>, <c>i</c>, <c>u</c> and <c>a</c> rich-text tags by replacing the tag letter with a Greek look-alike (<c>β</c>, <c>ι</c>, <c>υ</c>, <c>α</c>), so the tags are shown as text. <br/>
-        /// <b>This changes the text: copied text contains the Greek letters.</b>
+        /// Escapes every rich-text tag by inserting a zero-width space (<c>U+200B</c>) after each <c>&lt;</c>, so Unity UI and TextMesh Pro show the tags as text. <br/>
+        /// <b>The result differs from the input by invisible characters: copied text contains them, and comparing it with the original fails.</b>
         /// </summary>
         /// <param name="_String">The text whose tags to escape.</param>
-        /// <returns><paramref name="_String"/> with the tag letters replaced.</returns>
+        /// <returns><paramref name="_String"/> with a zero-width space after each <c>&lt;</c>.</returns>
         public static string EscapeRichText(this string _String)
         {
-            return escapableTag.Replace(_String, _Match =>
-            {
-                var _replacement = _Match.Groups[2].Value switch
-                {
-                    "b" => "β",
-                    "i" => "ι",
-                    "u" => "υ",
-                    "a" => "α",
-                    var _tag => _tag
-                };
-
-                return string.Concat(_Match.Groups[1].Value, _replacement, _Match.Groups[3].Value);
-            });
+            return _String.Replace("<", "<\u200B");
         }
 
         /// <summary>
@@ -366,7 +353,8 @@ namespace MomSesImSpcl.Utilities
         }
 
         /// <summary>
-        /// Removes HTML ruby markup: the <c>ruby</c> and <c>rb</c> tags, and the <c>rp</c> and <c>rt</c> elements with their content.
+        /// Removes HTML ruby markup and keeps the base text: <c>"&lt;ruby&gt;漢&lt;rt&gt;kan&lt;/rt&gt;&lt;/ruby&gt;"</c> becomes <c>"漢"</c>. <br/>
+        /// <i>Removes the <c>ruby</c> and <c>rb</c> tags, and the <c>rt</c>, <c>rp</c> and <c>rtc</c> elements with their content. Tags may have attributes and any letter case; end tags HTML lets you leave out may be missing.</i>
         /// </summary>
         /// <param name="_String">The <see cref="string"/> to change.</param>
         /// <returns><paramref name="_String"/> with only the base text of each ruby element.</returns>

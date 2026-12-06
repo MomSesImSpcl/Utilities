@@ -216,6 +216,7 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 | `SpanExtension` (file and type) | `SpanExtensions` | |
 | `SpanExtensions.FirstOrDefault` | `TryFirst(..., out T)` | |
 | `TypeExtensions.GetEnumCount(Type)`, `GetEnumValues<T>(Type)` | `EnumInfo<E>.Count`, `EnumInfo<E>.Values` | Cached once per enum; `Values` is a `ReadOnlySpan<E>` without a copy. |
+| `CombinedBindingFlags.AllInstDeclaredIgnoreCase` | `AllDeclaredIgnoreCase` | Same flags; it covers static members too. |
 
 ### Removed
 
@@ -263,6 +264,8 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 - `RemoveWhitespaces` removes every `char.IsWhiteSpace` character (tabs, line breaks, non-breaking spaces), not only `' '`.
 - `RemoveRichText` also removes TextMesh Pro tags (`<s>`, `<size=…>`, `<#FFF>` and more) and keeps tags it doesn't know.
 - `CamelCaseSpacing` keeps acronyms together (`maxHTTPRetries` gives `max HTTP Retries`).
+- `EscapeRichText` inserts a zero-width space (`U+200B`) after every `<` instead of swapping the letters of `b`, `i`, `u` and `a` tags for Greek look-alikes, so it escapes every tag. The result differs from the input by invisible characters: copied text contains them, and comparing it with the original fails.
+- `RemoveRubyText` accepts tags with attributes and in any letter case, end tags that HTML lets you leave out, and `rtc` elements. It no longer removes other tags that start with `ruby` (v4 matched `<ruby.*?>`).
 - `EnumExtensions.ToSByte` … `ToULong` throw `ArgumentException` on a size mismatch in every build, not only in the editor. `GetName` caches the names and no longer boxes.
 - `GetFieldValue`/`GetPropertyValue` return `null` for a `null` member value; v4 threw `NullReferenceException`.
 - `SetFieldValue`/`SetPropertyValue` no longer log when the member is missing; they return false. The reflection helpers cache member lookups.

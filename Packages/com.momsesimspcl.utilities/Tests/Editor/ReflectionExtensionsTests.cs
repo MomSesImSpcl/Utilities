@@ -46,6 +46,20 @@ namespace MomSesImSpcl.Utilities.Tests
         private sealed class DerivedHolder : Holder { }
 
         /// <summary>
+        /// Base class with a protected and a private static field.
+        /// </summary>
+        private class BaseStatics
+        {
+            protected static int inherited = 3;
+            private static int hidden = 4;
+        }
+
+        /// <summary>
+        /// Derived class, to search the static fields of <see cref="BaseStatics"/>.
+        /// </summary>
+        private sealed class DerivedStatics : BaseStatics { }
+
+        /// <summary>
         /// Flags-free enum with a duplicate name.
         /// </summary>
         private enum Shade { Light = 1, Dark = 2, Black = 2 }
@@ -176,6 +190,17 @@ namespace MomSesImSpcl.Utilities.Tests
             }
 
             Assert.Throws<ArgumentException>(() => new Holder().GetPointer(typeof(Point).GetField("y", BindingFlags.NonPublic | BindingFlags.Instance), out _));
+        }
+
+        /// <summary>
+        /// <see cref="CombinedBindingFlags.All"/> finds protected static fields of a base class but not private ones, as its documentation says.
+        /// </summary>
+        [Test]
+        public void CombinedBindingFlags_All_FlattensOnlyNonPrivateStatics()
+        {
+            Assert.AreEqual(3, typeof(DerivedStatics).GetFieldValue<int>("inherited"));
+            Assert.Throws<InvalidOperationException>(() => typeof(DerivedStatics).GetFieldValue<int>("hidden"));
+            Assert.AreEqual(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.FlattenHierarchy, CombinedBindingFlags.All.AsBindingFlags());
         }
 
         /// <summary>

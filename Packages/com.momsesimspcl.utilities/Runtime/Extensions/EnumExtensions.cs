@@ -11,7 +11,8 @@ namespace MomSesImSpcl.Utilities
     {
         #region Methods
         /// <summary>
-        /// Converts the <see cref="CombinedBindingFlags"/> to <see cref="BindingFlags"/>.
+        /// Converts the <see cref="CombinedBindingFlags"/> to <see cref="BindingFlags"/>, without boxing. <br/>
+        /// <i>Every <see cref="CombinedBindingFlags"/> value is made of <see cref="BindingFlags"/> bits, so this is a plain cast.</i>
         /// </summary>
         /// <param name="_CombinedBindingFlags">The flags to convert.</param>
         /// <returns>The same flags as <see cref="BindingFlags"/>.</returns>

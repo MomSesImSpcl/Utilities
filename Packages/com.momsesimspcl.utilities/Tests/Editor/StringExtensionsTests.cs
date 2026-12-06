@@ -191,6 +191,52 @@ namespace MomSesImSpcl.Utilities.Tests
             Assert.AreEqual(3, ByteEnum.A.ToByte());
             Assert.Throws<ArgumentException>(() => ByteEnum.A.ToInt());
         }
+
+        /// <summary>
+        /// <see cref="StringExtensions.EscapeRichText"/> puts a zero-width space after each <c>&lt;</c>.
+        /// </summary>
+        [Test]
+        public void EscapeRichText_InsertsZeroWidthSpace()
+        {
+            Assert.AreEqual("<\u200Bb>x<\u200B/b> 1 <\u200B 2", "<b>x</b> 1 < 2".EscapeRichText());
+        }
+
+        /// <summary>
+        /// Unity UI's legacy <see cref="TextGenerator"/> shows the escaped tags as text; the unescaped tag is parsed.
+        /// </summary>
+        [Test]
+        public void EscapeRichText_LegacyTextShowsTags()
+        {
+            var _settings = new TextGenerationSettings
+            {
+                font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
+                fontSize = 14,
+                richText = true,
+                scaleFactor = 1,
+                color = Color.white,
+                generationExtents = new Vector2(1000, 100),
+                horizontalOverflow = HorizontalWrapMode.Overflow,
+                verticalOverflow = VerticalWrapMode.Overflow
+            };
+            var _generator = new TextGenerator();
+            var _plainWidth = _generator.GetPreferredWidth("x", _settings);
+
+            Assert.Less(_generator.GetPreferredWidth("<b>x</b>", _settings), _plainWidth * 2);
+            Assert.Greater(_generator.GetPreferredWidth("<b>x</b>".EscapeRichText(), _settings), _plainWidth * 4);
+        }
+
+        /// <summary>
+        /// <see cref="StringExtensions.RemoveRubyText"/> keeps the base text, with attributes, any case, omitted end tags, <c>rp</c> and <c>rtc</c>.
+        /// </summary>
+        [Test]
+        public void RemoveRubyText_KeepsBaseText()
+        {
+            Assert.AreEqual("漢字", "<ruby>漢<rt>kan</rt>字<rt>ji</rt></ruby>".RemoveRubyText());
+            Assert.AreEqual("漢字", "<RUBY class=\"r\">漢<RT lang=en>kan</RT>字<rt>ji</ruby>".RemoveRubyText());
+            Assert.AreEqual("a漢b", "a<ruby>漢<rp>(</rp><rt>kan<rp>)</rp></ruby>b".RemoveRubyText());
+            Assert.AreEqual("漢", "<ruby><rb>漢</rb><rtc><rt>kan</rt>x</rtc></ruby>".RemoveRubyText());
+            Assert.AreEqual("<rtl>x</rtl> <b>y</b>", "<rtl>x</rtl> <b>y</b>".RemoveRubyText());
+        }
         #endregion
     }
 }

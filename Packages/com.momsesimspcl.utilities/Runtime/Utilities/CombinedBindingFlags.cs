@@ -4,7 +4,9 @@ using System.Reflection;
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Combines multiple <see cref="BindingFlags"/>.
+    /// Common combinations of <see cref="BindingFlags"/>, used by the reflection helpers of this package; convert with <see cref="EnumExtensions.AsBindingFlags"/>. <br/>
+    /// <i>Each value is the bitwise OR of the <see cref="BindingFlags"/> it lists, so values can be combined with <c>|</c>.</i> <br/>
+    /// <i>Without a <c>Flattened</c> value, static members of base classes aren't found; with one, only public and protected ones are (<see cref="BindingFlags.FlattenHierarchy"/> never includes private members).</i>
     /// </summary>
     [Flags]
     public enum CombinedBindingFlags
@@ -136,7 +138,7 @@ namespace MomSesImSpcl.Utilities
         /// <summary>
         /// <see cref="AllInstanceDeclaredIgnoreCase"/> | <see cref="AllStaticDeclaredIgnoreCase"/>.
         /// </summary>
-        AllInstDeclaredIgnoreCase = AllInstanceDeclaredIgnoreCase | AllStaticDeclaredIgnoreCase,
+        AllDeclaredIgnoreCase = AllInstanceDeclaredIgnoreCase | AllStaticDeclaredIgnoreCase,
         /// <summary>
         /// <see cref="AllInstance"/> | <see cref="AllStaticFlattened"/>.
         /// </summary>
