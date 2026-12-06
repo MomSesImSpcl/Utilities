@@ -5,9 +5,8 @@ using UnityEngine;
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Attribute to specify custom labels for tuple items in the Unity Inspector.
-    /// This attribute is used in conjunction with the SerializedTupleDrawer
-    /// to display custom labels for each item of the tuple.
+    /// Draws a <see cref="SerializedTuple{T1,T2}"/> on one line, with a label for each item, e.g. <c>[TupleLabels("Width", "Height")]</c>. <br/>
+    /// <i>The items should fit on one line each; other fields are drawn as usual.</i>
     /// </summary>
     [Conditional("UNITY_EDITOR")]
     [AttributeUsage(AttributeTargets.Field)]
@@ -15,26 +14,26 @@ namespace MomSesImSpcl.Utilities
     {
         #region Properties
         /// <summary>
-        /// Gets the label for the first item of the tuple.
+        /// The label of <see cref="SerializedTuple{T1,T2}.Item1"/>.
         /// </summary>
-        internal string Item1Label { get; }
+        public string Item1Label { get; }
         /// <summary>
-        /// Gets the label for the second item of the tuple.
+        /// The label of <see cref="SerializedTuple{T1,T2}.Item2"/>.
         /// </summary>
-        internal string Item2Label { get; }
+        public string Item2Label { get; }
         #endregion
-        
+
         #region Constructors
         /// <summary>
-        /// <see cref="TupleLabelsAttribute"/>.
+        /// Names the two items of a <see cref="SerializedTuple{T1,T2}"/> in the Inspector.
         /// </summary>
-        /// <param name="_Item1Label"><see cref="Item1Label"/>.</param>
-        /// <param name="_Item2Label"><see cref="Item2Label"/>.</param>
+        /// <param name="_Item1Label">The label of <see cref="SerializedTuple{T1,T2}.Item1"/>.</param>
+        /// <param name="_Item2Label">The label of <see cref="SerializedTuple{T1,T2}.Item2"/>.</param>
         public TupleLabelsAttribute(string _Item1Label, string _Item2Label)
         {
             this.Item1Label = _Item1Label;
             this.Item2Label = _Item2Label;
         }
         #endregion
-    } 
+    }
 }

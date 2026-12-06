@@ -295,9 +295,53 @@ namespace MomSesImSpcl.Utilities.Tests
                 AssetDatabase.DeleteAsset(PATH);
             }
         }
+
+        /// <summary>
+        /// <see cref="SerializedTuple{T1,T2}"/> keeps v4's <c>item1</c>/<c>item2</c> data, handles <c>null</c> items, and <see cref="TupleLabelsDrawer"/> finds its items.
+        /// </summary>
+        [Test]
+        public void SerializedTuple_Works()
+        {
+            var _holder = ScriptableObject.CreateInstance<TupleHolder>();
+
+            try
+            {
+                JsonUtility.FromJsonOverwrite("{\"size\":{\"item1\":21,\"item2\":9}}", _holder);
+                Assert.AreEqual(((byte)21, (byte)9), ((byte, byte))_holder.size);
+
+                SerializedTuple<string, int> _tuple = (null!, 1);
+                Assert.AreEqual("(, 1)", _tuple.ToString());
+                Assert.AreEqual(new SerializedTuple<string, int>(null!, 1).GetHashCode(), _tuple.GetHashCode());
+                Assert.IsTrue(_tuple == new SerializedTuple<string, int>(null!, 1));
+                Assert.IsTrue(_tuple != ("a", 1));
+
+                using (var _serializedObject = new SerializedObject(_holder))
+                {
+                    var (_item1, _item2) = TupleLabelsDrawer.GetItems(_serializedObject.FindProperty("size"));
+                    Assert.AreEqual(21, _item1!.intValue);
+                    Assert.AreEqual(9, _item2!.intValue);
+                    Assert.IsNull(TupleLabelsDrawer.GetItems(_serializedObject.FindProperty("m_Name")).Item1);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(_holder);
+            }
+        }
         #endregion
 
         #region Types
+        /// <summary>
+        /// Holds a <see cref="SerializedTuple{T1,T2}"/> to serialize.
+        /// </summary>
+        private sealed class TupleHolder : ScriptableObject
+        {
+            /// <summary>
+            /// The tuple to serialize.
+            /// </summary>
+            [TupleLabels("Width", "Height")] public SerializedTuple<byte, byte> size;
+        }
+
         /// <summary>
         /// Holds serialized fields for the tests.
         /// </summary>

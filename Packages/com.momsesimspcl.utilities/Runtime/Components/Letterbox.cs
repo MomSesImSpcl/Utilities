@@ -19,7 +19,7 @@ namespace MomSesImSpcl.Utilities
         [Header("Settings")]
         [Tooltip("The maximum aspect ratio after which letterboxing will be applied.")]
         [TupleLabels("Width", "Height")]
-        [SerializeField] private SerializedTuple<byte> maxAspectRatio = new(21, 9);
+        [SerializeField] private SerializedTuple<byte, byte> maxAspectRatio = new(21, 9);
         [Tooltip("The color of the letterbox bars.")]
         [SerializeField] private Color color = Color.black;
         #endregion
@@ -99,7 +99,7 @@ namespace MomSesImSpcl.Utilities
         /// <summary>
         /// Cached <see cref="maxAspectRatio"/> value to detect changes.
         /// </summary>
-        [SerializeField, HideInInspector] private SerializedTuple<byte> cachedAspectRatio;
+        [SerializeField, HideInInspector] private SerializedTuple<byte, byte> cachedAspectRatio;
 
         private void OnValidate()
         {
