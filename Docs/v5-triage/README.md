@@ -49,6 +49,33 @@ These come up in several files. Decide them first; the per-file verdicts follow 
 | 10 | Odin-only data types | Selectable entries, SerializedTuple, TupleLabels: rewrite with plain PropertyDrawers or drop. |
 | 11 | Smaller API choices | `Corner` enum vs Unity's `TextAnchor`; `Axis`/`Operation` enum operations; the `Oscillate` family. |
 
+## Decisions (owner, 2026-12-06)
+
+These override the per-file verdicts where they differ.
+
+| # | Decision |
+|---|---|
+| 1 | `com.unity.mathematics` is a hard dependency. Burst and Collections only once a concrete helper needs them; until then such helpers compile through `versionDefines`. Mathematics types are not automatically faster in managed code: the gain is in Burst-compiled code. |
+| 2 | Drop `Randomizer`. Random helpers build on `Unity.Mathematics.Random`: a shared instance for main-thread convenience, plus `ref Random` overloads for deterministic and job use. Randomizer's unique parts (full-range `long`/`ulong`/`decimal`, `char`, `string`) become extension methods on `Unity.Mathematics.Random`. The prime seed table is dropped. |
+| 3 | Pools: use the built-ins (`UnityEngine.Pool`, `System.Buffers.ArrayPool<T>.Shared`). |
+| 4 | Reflection helpers stay public and get fixed. The `GetPointer` family stays, rebuilt on `UnsafeUtility` (`GetFieldOffset`, `AddressOf`, `PinGCObjectAndGetAddress`/`ReleaseGCObject`) so it works under IL2CPP, with offsets cached and pointer lifetime documented. |
+| 5 | Rich-text helpers and debug formatters (`PrettyJson`, `PrintPretty`) stay public, fixed and improved where needed. |
+| 6 | Components and editor: |
+|   | AngleFinder: keep, fix all bugs. |
+|   | CameraHelper: keep for now, improve (no singleton, no hidden Canvas; a plain screen-size watcher). |
+|   | Letterbox: keep, modernize on `Camera.rect` viewport bars and CameraHelper's resize event (verify how URP/HDRP clear the area outside the viewport). |
+|   | CameraShake, LightFlicker, SwingingLineRenderer, ICodeGenerator: drop. |
+|   | ChildLabelAttribute: keep, without the Odin `#if` (the attribute uses nothing from Odin). Add a plain `PropertyDrawer`; the Odin drawer stays behind the Odin flag. |
+|   | TupleLabelsAttribute: keep, update. ChildLabelDrawer: keep. ReadonlySelectableEntryDrawer: keep, remove the Odin `#if`. SerializedTupleDrawer: keep, improve. |
+|   | ProgressBar (inspector field with remaining-time estimate): keep the field type, drop Odin, draw it with a plain `PropertyDrawer` using `EditorGUI.ProgressBar`; fix the remaining time never showing. |
+|   | RuntimeInitializeOnLoadOrder.txt: move into the package docs, fact-check the order in the editor and correct it. |
+|   | Everything else in F: as the verdicts say. |
+| 7 | CustomScriptTemplates: remove (separate plugin). |
+| 8 | Remove all shaders and textures. |
+| 9 | Mathfx and Math: replace with built-ins wherever one exists, rewrite the rest (also clears the Unify-wiki licence question), and modernize what remains. |
+| 10 | Odin: rewrite with plain Unity drawers where the outcome is the same; otherwise keep the feature for Odin users. All Odin-only code moves into its own assembly `MomSesImSpcl.Utilities.Odin` with `defineConstraints: ["ODIN_INSPECTOR"]`, instead of `#if` blocks in shared files. |
+| 11 | Smaller API choices: use Unity built-ins where possible (for example `TextAnchor` instead of `Corner`). |
+
 ## After the decisions
 
 1. Restructure PR: UPM layout (`package.json`, `Runtime/`, `Editor/`, `Tests/`), all drops applied, Roslyn DLLs and the update check removed, asmdefs without third-party references.
