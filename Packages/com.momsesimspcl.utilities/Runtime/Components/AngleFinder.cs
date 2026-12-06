@@ -68,7 +68,7 @@ namespace MomSesImSpcl.Utilities
                 this.signedAngle = _worldOrigin.ScreenHeadingTo(_target);
                 this.unsignedAngle = Mathf.Repeat(this.signedAngle, 360f);
                 
-                Draw.Angle(_worldOrigin, _direction, _radius, this.signedAngle, .05f);
+                DebugDraw.Angle(_worldOrigin, _direction, _radius, this.signedAngle, .05f);
             }
         }
         #endregion

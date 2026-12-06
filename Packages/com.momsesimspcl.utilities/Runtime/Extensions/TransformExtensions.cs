@@ -121,7 +121,7 @@ namespace MomSesImSpcl.Utilities
 #if UNITY_EDITOR
             if (_Visualize)
             {
-                Draw.Sphere(_position, _Radius, Color.red, _Duration);
+                DebugDraw.Sphere(_position, _Radius, Color.red, _Duration);
             }
 #endif
             return _position;
@@ -197,7 +197,7 @@ namespace MomSesImSpcl.Utilities
 #if UNITY_EDITOR
             if (_Visualize)
             {
-                Draw.Sphere(_position, _Radius, Color.red, _Duration);
+                DebugDraw.Sphere(_position, _Radius, Color.red, _Duration);
             }
 #endif
             return _position;

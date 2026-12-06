@@ -98,6 +98,43 @@ namespace MomSesImSpcl.Utilities.Tests
             Assert.AreEqual(1f, Easing.BounceOut(.6f), 1e-5f);
             Assert.AreEqual(.64f, Easing.BounceOut(.4f), 1e-5f);
         }
+
+        /// <summary>
+        /// <see cref="FPSCounter"/> starts at the first frame's rate, isn't changed by reads, ignores empty frames, and follows the time constant.
+        /// </summary>
+        [Test]
+        public void FPSCounter_ReadsDontMutate()
+        {
+            var _counter = new FPSCounter();
+            Assert.AreEqual(0f, _counter.Fps);
+
+            _counter.Update(1f / 50f);
+            Assert.AreEqual(50f, _counter.Fps, 1e-3f);
+            Assert.AreEqual(50, _counter.RoundedFps);
+            Assert.AreEqual(50f, _counter.Fps, 1e-3f);
+
+            _counter.Update(0f);
+            Assert.AreEqual(50f, _counter.Fps, 1e-3f);
+
+            // One second at 100 fps leaves exp(-1 / 0.5) of the old frame time in the average.
+            for (var i = 0; i < 100; i++)
+            {
+                _counter.Update(1f / 100f);
+            }
+
+            Assert.AreEqual(1f / (.01f + .01f * Mathf.Exp(-2f)), _counter.Fps, .5f);
+        }
+
+        /// <summary>
+        /// <see cref="DebugDraw.Circle"/> rejects fewer than 3 segments and a zero normal.
+        /// </summary>
+        [Test]
+        public void DebugDraw_Circle_ValidatesArguments()
+        {
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => DebugDraw.Circle(Vector3.zero, Vector3.up, 1f, Color.red, 0f, 2));
+            Assert.Throws<System.ArgumentException>(() => DebugDraw.Circle(Vector3.zero, Vector3.zero, 1f, Color.red, 0f));
+            Assert.DoesNotThrow(() => DebugDraw.Sphere(Vector3.zero, 1f, Color.red, 0f));
+        }
         #endregion
     }
 }

@@ -152,7 +152,7 @@ namespace MomSesImSpcl.Utilities
             {
                 foreach (var _frustumCorner in _frustumCorners)
                 {
-                    Draw.Sphere(_frustumCorner, 1, Color.red);
+                    DebugDraw.Sphere(_frustumCorner, 1, Color.red);
                 }
             }
 #endif
@@ -207,7 +207,7 @@ namespace MomSesImSpcl.Utilities
             {
                 foreach (var _frustumCorner in _frustumCorners)
                 {
-                    Draw.Sphere(_frustumCorner, 1, Color.red);
+                    DebugDraw.Sphere(_frustumCorner, 1, Color.red);
                 }
             }
 #endif
@@ -247,7 +247,7 @@ namespace MomSesImSpcl.Utilities
             {
                 foreach (var _frustumCorner in _frustumCorners)
                 {
-                    Draw.Sphere(_frustumCorner, 1, Color.red);
+                    DebugDraw.Sphere(_frustumCorner, 1, Color.red);
                 }
             }
 #endif

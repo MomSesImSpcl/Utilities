@@ -19,6 +19,10 @@ namespace MomSesImSpcl.Utilities
         /// <see cref="FPSCounter"/>.
         /// </summary>
         private FPSCounter fpsCounter;
+        /// <summary>
+        /// The value <see cref="fpsText"/> shows; <c>-1</c> until the first update.
+        /// </summary>
+        private int shownFps = -1;
         #endregion
         
         #region Methods
@@ -29,7 +33,14 @@ namespace MomSesImSpcl.Utilities
 
         private void Update()
         {
-            this.fpsText.text = this.fpsCounter.ToString();
+            this.fpsCounter.Update(Time.unscaledDeltaTime);
+            var _fps = this.fpsCounter.RoundedFps;
+
+            if (_fps != this.shownFps)
+            {
+                this.shownFps = _fps;
+                this.fpsText.SetText("{0}", _fps);
+            }
         }
         #endregion
     }
