@@ -36,14 +36,14 @@ namespace MomSesImSpcl.Utilities
         }
 
         /// <summary>
-        /// Creates a new <see cref="NumericEnumerator"/> to iterate over a sequence of <see cref="int"/>, starting at <c>0</c> and ending at <c>_End</c>.
+        /// Lets <c>foreach</c> iterate over this <see cref="int"/>: <c>foreach (var i in 5)</c> yields <c>0</c> to <c>4</c>. <br/>
+        /// <i>Yields nothing for <c>0</c> or a negative value.</i>
         /// </summary>
-        /// <param name="_End"><see cref="NumericEnumerator.end"/>.</param>
-        /// <returns>A new <see cref="NumericEnumerator"/>.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static NumericEnumerator GetEnumerator(this int _End)
+        /// <param name="_End">The end value, exclusive.</param>
+        /// <returns>An <see cref="IntEnumerator"/> over <c>0</c> to <paramref name="_End"/> <c>- 1</c>.</returns>
+        public static IntEnumerator GetEnumerator(this int _End)
         {
-            return new NumericEnumerator(_End);
+            return new IntEnumerator(0, _End);
         }
 
         #endregion

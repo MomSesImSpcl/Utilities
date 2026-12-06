@@ -134,6 +134,7 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 | `Greater`, `Smaller` (Vector2, Vector3) | `AnyGreaterThan`, `AnyLessThan` | True when any component compares true. |
 | `GetBiggest`, `GetSmallest` (Vector2, Vector3) | `ComponentMax`, `ComponentMin` | Seeded from the first element (v4 seeded with 0); throw `InvalidOperationException` on empty input; new `ReadOnlySpan<T>` overloads that don't allocate. |
 | `Float3Extensions.ToQuaternion` | `EulerDegreesToQuaternion` | Unity's Z, X, Y order. |
+| `NumericEnumerator` | `IntEnumerator`, `LongEnumerator` | `Current` is `int` for `int` and `Range`, `long` for `long`. |
 
 ### Removed
 
@@ -149,6 +150,7 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 | `ColorExtensions.ByteToFloat` | `Color32` and its implicit conversion to `Color`. |
 | `ColorExtensions.ToHex` | `"#" + ColorUtility.ToHtmlStringRGB(color)`; v4 didn't clamp HDR values. |
 | `QuaternionExtensions.WithXYZ` | `Quaternion.Euler(x, y, z)`; the receiver was ignored. |
+| `foreach` over `byte`, `sbyte`, `short`, `ushort`, `uint` (types `ByteExtensions`, `SByteExtensions`, `ShortExtensions`, `UShortExtensions`, `UIntExtensions` removed) | Cast to `int`, or a `for` loop. |
 
 ### Changed signatures
 
@@ -160,6 +162,18 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 | `TrimTrailingZero(string format)`, `TrimTrailingZero(CultureInfo, string format)` | `TrimTrailingZero(IFormatProvider provider = null)`. Prints every significant fractional digit; integer zeros stay (`100` was `"1"`), the culture's separator is used (de-DE gave `"5,"`), and `float` no longer prints binary noise. |
 | `IntExtensions.AsEnum<T>() where T : Enum` | `where T : unmanaged, Enum`. 1-, 2- and 8-byte enums now get the right value (v4 read past the `int` for `long` enums). |
 | `Vector3.HasReachedTarget(..., float _PercentageOffset)` | Parameter renamed `_Fraction`. |
+| `float.Oscillate(speed, amplitude, invert, noise, sineFrequency)` | `Oscillate(float time, in OscillationSettings settings)`, using the X axis of the settings. |
+| `Vector2.Oscillate(speed, xAmp, yAmp, ...)`, `Vector2.Oscillate(startTime, speed, ...)` | `Oscillate(float time, in OscillationSettings settings)` |
+| `Vector3.Oscillate(speed, xAmp, yAmp, ...)`, `Vector3.Oscillate(startTime, speed, ...)` | `Oscillate(float time, in OscillationSettings settings)`. Z now oscillates too; set `Amplitude.z` to 0 to keep it still. |
+| `float3.Oscillate(realtimeSinceStartup, startTime, speed, fadeIn, ...)` | `Oscillate(float time, in OscillationSettings settings)` |
+
+`time` is the seconds since the oscillation started; nothing reads `Time.realtimeSinceStartup` any more. `OscillationSettings` is serializable, so it can be set in the Inspector; start from `OscillationSettings.Default` (a `default` instance never moves).
+
+### Changed behaviour
+
+- `foreach (var i in n)` over `int` and `long` yields `0` to `n - 1`. v4 yielded `1` to `n`, and an end of `long.MaxValue` never stopped.
+- `foreach (var i in a..b)` yields `a` to `b - 1`; the end is exclusive, like C# ranges. v4 included `b`.
+- `foreach` over a `Range` with an index counted from the end (`^`), including an open end (`a..`), throws `ArgumentException`; v4 ignored the `^`. Use the new `Range.Iterate(int length)`: `(^3..).Iterate(10)` yields 7, 8 and 9.
 
 ### Fixed
 
@@ -168,3 +182,5 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 - `QuaternionExtensions.WithXY`/`WithXZ`/`WithYZ` set the angles one after another, so Unity's re-decomposition changed the result for X past 90°. They now build one `Quaternion.Euler`.
 - `QuaternionExtensions.Plus`/`Minus`/`Set` read `eulerAngles` once; `Plus`/`Minus` on `Axis.Y` and `Axis.Z` are exact `AngleAxis` rotations.
 - `Vector3Extensions.Get3DLookAtRotation` returned NaN when the direction was parallel to `Vector3.right` and the up vector.
+- `float.Oscillate` negated the value itself when inverted, and shrank the amplitude by the value's size. It now adds an offset within `±Amplitude.x`.
+- `float3.Oscillate` returned NaN without a fade-in (division by a zero duration), and its noise was biased because `snoise` is already `-1` to `1`.

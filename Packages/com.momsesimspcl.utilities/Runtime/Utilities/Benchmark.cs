@@ -310,7 +310,7 @@ namespace MomSesImSpcl.Utilities
                 {
                     var _iterationCount = 0u;
                     
-                    foreach (var _ in _WarmupIterations)
+                    for (var _i = 0u; _i < _WarmupIterations; _i++)
                     {
                         try
                         {
@@ -329,7 +329,7 @@ namespace MomSesImSpcl.Utilities
                     GC.Collect();
                     GC.WaitForPendingFinalizers();
 
-                    foreach (uint _iteration in _Iterations)
+                    for (var _iteration = 1u; _iteration <= _Iterations; _iteration++)
                     {
                         try
                         {
