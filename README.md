@@ -1,7 +1,15 @@
 Collection of extension/utility methods for Unity.
 
-Unity Project version: 6000.0.32f1 <br/>
-C# version: 9.0 <br/>
-.NET Version: Framework v4.7.1 <br/>
+Requires Unity 6000.6 or newer. The only dependency is `com.unity.mathematics`.
 
-<b>Don't forget to add a reference to the <kbd>MomSesImSpcl.asmdef</kbd> file, otherwise you won't be able to access the methods.</b>
+## Installation
+
+Package Manager → *+* → *Add package from git URL*:
+
+```
+https://github.com/MomSesImSpcl/Utilities.git?path=/Packages/com.momsesimspcl.utilities
+```
+
+Reference the `MomSesImSpcl.Utilities` assembly from your asmdef. Odin-only helpers live in `MomSesImSpcl.Utilities.Odin` and compile only when Odin Inspector is installed.
+
+Upgrading from v4: see [MIGRATION.md](Packages/com.momsesimspcl.utilities/MIGRATION.md).
