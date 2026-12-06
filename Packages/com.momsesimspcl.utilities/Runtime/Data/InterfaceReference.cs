@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using UnityEngine;
+using UnityEngine.Serialization;
 using Object = UnityEngine.Object;
 
 namespace MomSesImSpcl.Utilities
@@ -16,7 +17,7 @@ namespace MomSesImSpcl.Utilities
     {
         #region Inspector Fields
         [Tooltip("The Object that implements the interface.")]
-        [SerializeField] private Object? target;
+        [SerializeField, FormerlySerializedAs("interfaceReference")] private Object? target;
         #endregion
 
         #region Properties

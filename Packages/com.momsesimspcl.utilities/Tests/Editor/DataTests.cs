@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using MomSesImSpcl.Utilities.Editor;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -169,6 +171,7 @@ namespace MomSesImSpcl.Utilities.Tests
             Assert.IsTrue(_reference);
             Assert.AreSame(_holder, _reference.Interface);
 
+
             Object.DestroyImmediate(_holder);
             Assert.IsFalse(_reference);
             Assert.IsNull(_reference.Interface);
@@ -185,6 +188,79 @@ namespace MomSesImSpcl.Utilities.Tests
             finally
             {
                 Object.DestroyImmediate(_gameObject);
+            }
+        }
+
+        /// <summary>
+        /// An asset saved with the v4 field name <c>interfaceReference</c> still loads its target.
+        /// </summary>
+        [Test]
+        public void InterfaceReference_LoadsV4FieldName()
+        {
+            const string PATH = "Assets/InterfaceReferenceTest.asset";
+            var _holder = ScriptableObject.CreateInstance<InterfaceReferenceHolder>();
+            _holder.reference = new InterfaceReference<ScriptableObject>(_holder);
+
+            try
+            {
+                AssetDatabase.CreateAsset(_holder, PATH);
+                AssetDatabase.SaveAssets();
+
+                var _fullPath = Path.GetFullPath(PATH);
+                var _yaml = File.ReadAllText(_fullPath);
+                StringAssert.Contains("\n    target: ", _yaml);
+                File.WriteAllText(_fullPath, _yaml.Replace("\n    target: ", "\n    interfaceReference: "));
+
+                _holder.reference = null;
+                AssetDatabase.ImportAsset(PATH, ImportAssetOptions.ForceUpdate);
+
+                var _loaded = AssetDatabase.LoadAssetAtPath<InterfaceReferenceHolder>(PATH);
+                Assert.AreSame(_loaded, _loaded.reference.Interface);
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(PATH);
+            }
+        }
+
+        /// <summary>
+        /// <see cref="SerializedDictionary{TKey,TValue}"/> keeps rows with a duplicate or missing key in the list, leaves them out of the dictionary, and rebuilds the list only after a change through code.
+        /// </summary>
+        [Test]
+        public void SerializedDictionary_IgnoresBadRows()
+        {
+            var _holder = ScriptableObject.CreateInstance<DictionaryHolder>();
+            var _destroyed = ScriptableObject.CreateInstance<DictionaryHolder>();
+
+            try
+            {
+                _holder.objects.Add(_destroyed, 1);
+                _holder.objects.Add(_holder, 2);
+                var _objectsJson = JsonUtility.ToJson(_holder);
+                Object.DestroyImmediate(_destroyed);
+                JsonUtility.FromJsonOverwrite(_objectsJson, _holder);
+                JsonUtility.FromJsonOverwrite("{\"names\":{\"list\":[{\"key\":\"a\",\"value\":1},{\"key\":\"a\",\"value\":2},{\"key\":\"b\",\"value\":3}]}}", _holder);
+
+                Assert.AreEqual(2, _holder.names.Count);
+                Assert.AreEqual(1, _holder.names["a"]);
+                Assert.AreEqual(1, _holder.objects.Count);
+                Assert.AreEqual(2, _holder.objects[_holder]);
+
+                using (var _serializedObject = new SerializedObject(_holder))
+                {
+                    Assert.AreEqual("Ignored rows:\nElement 1 repeats the key of element 0.", SerializedDictionaryDrawer.GetWarning(_serializedObject.FindProperty("names.list")));
+                    Assert.AreEqual("Ignored rows:\nElement 0 has no key.", SerializedDictionaryDrawer.GetWarning(_serializedObject.FindProperty("objects.list")));
+                }
+
+                StringAssert.Contains("\"value\":2},{\"key\":\"b\"", JsonUtility.ToJson(_holder), "Not dirty: the list keeps the ignored row.");
+
+                Assert.IsFalse(_holder.names.Remove(new KeyValuePair<string, int>("a", 2)));
+                Assert.IsTrue(_holder.names.Remove(new KeyValuePair<string, int>("a", 1)));
+                StringAssert.Contains("\"names\":{\"list\":[{\"key\":\"b\",\"value\":3}]}", JsonUtility.ToJson(_holder), "Dirty: the list is rebuilt from the dictionary.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(_holder);
             }
         }
         #endregion
@@ -205,6 +281,21 @@ namespace MomSesImSpcl.Utilities.Tests
 
             /// <inheritdoc/>
             public void OnAfterDeserialize() { }
+        }
+
+        /// <summary>
+        /// Holds <see cref="SerializedDictionary{TKey,TValue}"/>s to serialize.
+        /// </summary>
+        private sealed class DictionaryHolder : ScriptableObject
+        {
+            /// <summary>
+            /// A dictionary with string keys.
+            /// </summary>
+            public SerializedDictionary<string, int> names = new();
+            /// <summary>
+            /// A dictionary with <see cref="Object"/> keys.
+            /// </summary>
+            public SerializedDictionary<Object, int> objects = new();
         }
         #endregion
     }
