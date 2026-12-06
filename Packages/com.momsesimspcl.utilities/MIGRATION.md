@@ -6,7 +6,7 @@ v5 turns the library into the UPM package `com.momsesimspcl.utilities` with no t
 
 Upgrade in this order:
 
-1. **Install.** Unity 6000.6 or newer. Delete `Assets/Plugins/MomSesImSpcl`, then add the package from its git URL (see *Installation*). It needs only `com.unity.mathematics`; remove the hand-set scripting defines (`TMP`, `DOTWEEN`, `FMOD`, …).
+1. **Install.** Unity 6000.6 or newer. Delete `Assets/Plugins/MomSesImSpcl`, then add the package from its git URL (see *Installation*). It needs only `com.unity.mathematics`; remove the hand-set scripting defines (`TMP`, `DOTWEEN`, …), except `FMOD` while FMOD for Unity is installed in `Assets/Plugins/FMOD` (*Third-party integrations*).
 2. **Fix references and namespaces.** Asmdefs reference `MomSesImSpcl.Utilities` (the GUID of v4's `MomSesImSpcl` assembly is kept) and `MomSesImSpcl.Utilities.Editor`. Every `using MomSesImSpcl.*;` becomes `using MomSesImSpcl.Utilities;` or `using MomSesImSpcl.Utilities.Editor;`.
 3. **Fix compile errors** with the tables below. Most are renames (`Math` → `MathUtility`, `MathFx` → `Easing`, `Draw` → `DebugDraw`, `ArrayPoolSlice` → `PooledArray`, …) or removed helpers that the platform already has (`Mathf`, operators, LINQ). Most helpers that wrapped a third-party package (DOTween, FMOD, UniTask, ZLinq, Netcode, Rewired, …) are gone (*Removed types*); the few that came back compile only when their plugin is installed (*Third-party integrations*).
 4. **Move serialized data that doesn't carry over by itself.** Everything else loads unchanged.
@@ -26,7 +26,7 @@ Upgrade in this order:
 | Unity object extensions (`Transform`, `Camera`, `GameObject`, UI, …) | Group C |
 | Components and editor | Group F |
 | Data types | Group D |
-| Third-party integrations (Netcode for GameObjects, …) | Group G |
+| Third-party integrations (Netcode for GameObjects, FMOD) | Group G |
 
 ## Installation *(PR 1)*
 
@@ -37,7 +37,7 @@ Upgrade in this order:
 | Assembly `MomSesImSpcl` (asmdef GUID `682192562fa5113408a38b895f98338f`, kept) | `MomSesImSpcl.Utilities` |
 | Assembly `MomSesImSpclEditor` | `MomSesImSpcl.Utilities.Editor` |
 | — | `MomSesImSpcl.Utilities.Odin.Editor` (the Odin `ChildLabelDrawer`): compiled only when `ODIN_INSPECTOR` is defined. The runtime `MomSesImSpcl.Utilities.Odin` of PR 1 is gone since group D. |
-| Hand-set scripting defines `TMP`, `ANIMATION`, `DOTWEEN`, `FMOD`, `UNITASK`, `ZLINQ`, `NETCODE`, `REWIRED`, `ACTK_IS_HERE`, `STEAMWORKS_NET`, `VR_BUILD` | None. Code that needs an optional Unity package compiles when the package is installed (`versionDefines`): `com.unity.ugui` (FPS, TMP and Selectable extensions), `com.unity.modules.animation` (AnimatorExtensions), `com.unity.modules.particlesystem` (ColorOverLifetimeExtensions). |
+| Hand-set scripting defines `TMP`, `ANIMATION`, `DOTWEEN`, `FMOD`, `UNITASK`, `ZLINQ`, `NETCODE`, `REWIRED`, `ACTK_IS_HERE`, `STEAMWORKS_NET`, `VR_BUILD` | None, except `FMOD` for an FMOD install in `Assets` (*Third-party integrations*). Code that needs an optional Unity package compiles when the package is installed (`versionDefines`): `com.unity.ugui` (FPS, TMP and Selectable extensions), `com.unity.modules.animation` (AnimatorExtensions), `com.unity.modules.particlesystem` (ColorOverLifetimeExtensions). |
 | Required packages: Mathematics, Collections, Burst, Netcode, TextMeshPro | Required: `com.unity.mathematics` only. |
 
 ## Namespaces *(PR 1)*
@@ -57,7 +57,7 @@ v4's `Math` and `Console` clashed with `System.Math` and `System.Console`; they 
 
 | Removed | Dependency |
 |---|---|
-| `BankExtensions`, `EventInstanceExtensions`, `EventReferenceExtensions`, `ParameterDescriptionExtensions`, `BankReference`, `EventReferenceGuid`, `FMODParameter`, `ParameterLabel`, `SerializedGUID`, `SerializedParameterId`, `EventReferenceComparer`, `FMODHelper` | FMOD |
+| `BankExtensions`, `EventInstanceExtensions`, `EventReferenceExtensions`, `ParameterDescriptionExtensions`, `BankReference`, `EventReferenceGuid`, `FMODParameter`, `ParameterLabel`, `SerializedGUID`, `SerializedParameterId`, `EventReferenceComparer`, `FMODHelper` | FMOD. `BankReference` and the parameter `PlayOneShot` overloads are back since group G (*Third-party integrations*); for the rest see the FMOD rows there. |
 | `InputActionEventDataExtensions`, `CustomRewiredStandaloneInputModule`, `CustomRewiredStandaloneInputModuleEditor` | Rewired |
 | `TweenExtensions`, `CameraShake`, `LightFlicker` | DOTween |
 | `UniTaskExtensions` | UniTask |
@@ -570,12 +570,31 @@ Verified here: assets, `JsonUtility` (`{"prices":[{"key":"sword","value":5}]}`),
 
 ## Third-party integrations *(group G PR)*
 
-Each integration is its own assembly that compiles only when its plugin is installed; there is no scripting define to set. Reference the assembly from your asmdef. Integrations that were not brought back are listed in *Removed types*.
+Each integration is its own assembly that compiles only when its plugin is installed. Reference the assembly from your asmdef. Only FMOD installed as a folder needs a scripting define (see below). Integrations that were not brought back are listed in *Removed types*.
 
 | v4 | v5 | Assembly | Compiled when |
 |---|---|---|---|
 | `RpcTargetExtensions.ExcludeServerAndSender(RpcParams, out ulong[], bool, bool)` (`#if NETCODE`) | `RpcTargetExtensions.NotServerAndSender(in RpcParams)` | `MomSesImSpcl.Utilities.Netcode` | `com.unity.netcode.gameobjects` 2.0.0 or newer is installed |
+| `EventReferenceExtensions.PlayOneShot(EventReference, string, float)` and `(EventReference, string[], float[])` (`#if FMOD`) | Same names, now `(…, Vector3 position = default)`; the multi-parameter overload takes `ReadOnlySpan<string>` and `ReadOnlySpan<float>` (arrays convert implicitly) | `MomSesImSpcl.Utilities.FMOD` | FMOD for Unity is installed as the package `com.fmod.fmod-for-unity` (2.04+) or `com.firelight.fmod-for-unity` (2.03 converted to a package), version 2.3.0 or newer; for a folder install in `Assets/Plugins/FMOD`, add `FMOD` to *Player Settings → Scripting Define Symbols* |
+| `BankReference` (`#if FMOD`) | `BankReference`, unchanged data; new constructor `(string, bool)` | `MomSesImSpcl.Utilities.FMOD` | as above |
 
 ### Changed
 
 - `NotServerAndSender` has no `out ulong[]` and no pool-logging parameters: `RpcTarget.Not` copies the ids, so there is no array to return. It excludes `NetworkManager.ServerClientId` instead of a hard-coded `0`. The result is still a `RpcTargetUse.Temp` target: pass it to the RPC right away, never store or dispose it.
+
+### Not brought back (FMOD)
+
+| v4 | Use instead |
+|---|---|
+| Type-keyed `PlayOneShot(EventReference, Type, STOP_MODE, …)` and `Stop` | A `StudioEventEmitter`, or keep your own `EventInstance`. The v4 version leaked the replaced instance and stopped sounds across objects of the same class. |
+| `GetEventDescription`, `GetParameterId`, `GetBankName`, `GetName`, `ReleaseIfValid`, `StartIfValid` | `RuntimeManager.GetEventDescription`, `EventInstance.setParameterByName`, `Bank.getPath` + `Path.GetFileName`, the implicit `string` of `PARAMETER_DESCRIPTION.name`, an `isValid()` check. |
+| `EventReferenceGuid`, `EventReferenceComparer`, `SerializedGUID`, `SerializedParameterId` | `FMOD.GUID` and `PARAMETER_ID` are serializable themselves; key collections by `EventReference.Guid`. |
+| `FMODParameter`, `ParameterLabel` | `ParamRef` on `StudioEventEmitter`, or `setParameterByName` / `setParameterByNameWithLabel`. |
+| `FMODHelper` (editor) | FMOD's editor cache: `EventManager.EventFromGUID(guid)` gives an event's `Path`, `Banks` and `Parameters` (with labels). |
+
+### Fixed (FMOD)
+
+- The parameter `PlayOneShot` overloads set no position, so a 3D event played far away and was inaudible.
+- Parameter arrays of different lengths made FMOD read past the shorter array; now an `ArgumentException`.
+- A parameter looked up before its bank loaded was cached as a zero ID and never set afterwards; parameters are now set by name.
+- A missing event threw `EventNotFoundException`; now it logs a warning, like `RuntimeManager.PlayOneShot`.

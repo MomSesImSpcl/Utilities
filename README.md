@@ -17,5 +17,6 @@ Optional integrations compile only when their plugin is installed, with nothing 
 | Assembly | Plugin |
 |---|---|
 | `MomSesImSpcl.Utilities.Netcode` | Netcode for GameObjects (`com.unity.netcode.gameobjects`) 2.0.0 or newer |
+| `MomSesImSpcl.Utilities.FMOD` | FMOD for Unity as the package `com.fmod.fmod-for-unity` (2.04+) or `com.firelight.fmod-for-unity`, version 2.3.0 or newer. For a folder install in `Assets/Plugins/FMOD` (Asset Store 2.03), add `FMOD` to *Player Settings → Scripting Define Symbols*; remove it again if you remove FMOD. |
 
 Upgrading from v4: see [MIGRATION.md](Packages/com.momsesimspcl.utilities/MIGRATION.md).
