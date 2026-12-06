@@ -75,6 +75,7 @@ These override the per-file verdicts where they differ.
 | 9 | Mathfx and Math: replace with built-ins wherever one exists, rewrite the rest (also clears the Unify-wiki licence question), and modernize what remains. |
 | 10 | Odin: rewrite with plain Unity drawers where the outcome is the same; otherwise keep the feature for Odin users. All Odin-only code moves into its own assembly `MomSesImSpcl.Utilities.Odin` with `defineConstraints: ["ODIN_INSPECTOR"]`, instead of `#if` blocks in shared files. |
 | 11 | Smaller API choices: use Unity built-ins where possible (for example `TextAnchor` instead of `Corner`). |
+| 12 | Names (types, files, members) may change wherever a clearer name fits; every rename is listed in `MIGRATION.md`. All XML documentation is rewritten in the Unity-Performance doc style as each file is touched. |
 
 ## After the decisions
 
