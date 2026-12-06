@@ -330,7 +330,7 @@ The expression is `2.3.0` on purpose: the exact version string of the 2.04 UPM p
 
 ## Rewired
 
-v4 had a two-method `InputActionEventData` extension, a `RewiredStandaloneInputModule` subclass that skips non-interactable Selectables during navigation, and an empty custom editor that reuses Rewired's inspector for the subclass. Current Rewired is **1.1.65.5** (Release notes, guavaman.com). Detection: Rewired is an Asset Store folder plugin. It ships **no asmdefs** (they were added in 1.1.8.0 and removed in 1.1.8.3 "due to issues with asset integration dependencies"; the docs say "Rewired does not support asmdef files out of the box"). It adds **no scripting define** (1.1.57.0 removed its only define script, the TMP one). Its runtime API is a precompiled, auto-referenced DLL (`Rewired_Core.dll`, `isExplicitlyReferenced: 0` in a local install, `Assets/Plugins/Rewired/Internal/Libraries/Runtime/`), so any asmdef sees `Rewired.InputActionEventData` without a reference. But `RewiredStandaloneInputModule` and `RewiredStandaloneInputModuleInspector` are **loose source** (`Rewired/Integration/UnityUI/...cs`), so by default they compile into `Assembly-CSharp-firstpass` / `Assembly-CSharp-Editor-firstpass`, which an asmdef cannot reference (Unity manual, Referencing assemblies). The v4 `GUID:2a0d1602c4d48c643bc5f848459f18a7` is `Rewired.asmdef`, an asmdef **Mark created himself** in his projects (Rogue-Deck, Test); other users don't have it. Proposal if kept: `MomSesImSpcl.Utilities.Rewired` (runtime, extension only) with `defineConstraints: ["REWIRED"]`, a define the user sets once (README), no references needed. The module and its editor cannot ship as an asmdef integration in a generic way; see Decide items. IL2CPP: nothing special.
+v4 had a two-method `InputActionEventData` extension, a `RewiredStandaloneInputModule` subclass that skips non-interactable Selectables during navigation, and an empty custom editor that reuses Rewired's inspector for the subclass. Current Rewired is **1.1.65.5** (Release notes, guavaman.com). Detection: Rewired is an Asset Store folder plugin. It ships **no asmdefs** (they were added in 1.1.8.0 and removed in 1.1.8.3 "due to issues with asset integration dependencies"; the docs say "Rewired does not support asmdef files out of the box"). It adds **no scripting define** (1.1.57.0 removed its only define script, the TMP one). Its runtime API is a precompiled, auto-referenced DLL (`Rewired_Core.dll`, `isExplicitlyReferenced: 0` in a local install, `Assets/Plugins/Rewired/Internal/Libraries/Runtime/`), so any asmdef sees `Rewired.InputActionEventData` without a reference. But `RewiredStandaloneInputModule` and `RewiredStandaloneInputModuleInspector` are **loose source** (`Rewired/Integration/UnityUI/...cs`), so by default they compile into `Assembly-CSharp-firstpass` / `Assembly-CSharp-Editor-firstpass`, which an asmdef cannot reference (Unity manual, Referencing assemblies). The v4 `GUID:2a0d1602c4d48c643bc5f848459f18a7` is `Rewired.asmdef`, a **user-made** asmdef from Mark's own projects; other users don't have it. Proposal if kept: `MomSesImSpcl.Utilities.Rewired` (runtime, extension only) with `defineConstraints: ["REWIRED"]`, a define the user sets once (README), no references needed. The module and its editor cannot ship as an asmdef integration in a generic way; see Decide items. IL2CPP: nothing special.
 
 ### Extensions/InputActionEventDataExtensions.cs
 | Member | Verdict | Reason / improvement |
@@ -358,8 +358,8 @@ v4 had a two-method `InputActionEventData` extension, a `RewiredStandaloneInputM
 - https://guavaman.com/projects/rewired/docs/HowTos.html#asmdef-files
 - https://guavaman.com/projects/rewired/docs/RewiredStandaloneInputModule.html
 - https://docs.unity3d.com/6000.3/Documentation/Manual/assembly-definitions-referencing.html (no references from asmdefs to predefined assemblies; asmdefs auto-reference precompiled DLLs)
-- Local: `C:\Program Files\Unity\Hub\Editor\6000.6.11f1\...\BuiltInPackages\com.unity.ugui` 2.6.0 `Selectable.cs` (FindSelectable, FindSelectableOnLeft)
-- Local: `C:\Unity Projects\Rogue-Deck\Assets\Plugins\Rewired` (1.1.58.4: `Rewired.asmdef` user-made, `Rewired_Core.dll.meta`, module and inspector source)
+- Unity 6000.6.11f1 built-in package `com.unity.ugui` 2.6.0, `Selectable.cs` (FindSelectable, FindSelectableOnLeft)
+- Rewired 1.1.58.4 Asset Store install (user-made `Rewired.asmdef`, `Rewired_Core.dll.meta`, module and inspector source)
 
 ---
 
@@ -388,7 +388,7 @@ v4 had `ObscuredInt.AsEnum<T>()` and ObscuredByte..ObscuredULong cases in `AsEnu
 - https://docs.codestage.net/actk/manual/getting-started.html (symbol list: `ACTK_IS_HERE` "optional marker for third-party integrations")
 - https://docs.codestage.net/actk/manual/obscured-types.html
 - https://docs.codestage.net/actk/api/CodeStage.AntiCheat.ObscuredTypes.ObscuredInt.html (implicit operators, `GetDecrypted`, `Encrypt`/`Decrypt`)
-- Local: `C:\Unity Projects\Rogue-Deck\Assets\Plugins\CodeStage\AntiCheatToolkit` (6.0.0: `ACTk.Runtime.asmdef(.meta)`, `ACTk.Editor.asmdef.meta`, `ObscuredInt.cs` fields, `ObscuredIntDrawer.cs`, `Settings/SettingsUtils.cs`)
+- ACTk 6.0.0 Asset Store install (`ACTk.Runtime.asmdef(.meta)`, `ACTk.Editor.asmdef.meta`, `ObscuredInt.cs` fields, `ObscuredIntDrawer.cs`, `Settings/SettingsUtils.cs`)
 
 ---
 
@@ -437,7 +437,7 @@ v4 `GetInputSource` returned `InputSource.VR` when the hand-set `VR_BUILD` defin
 
 ### Sources
 - https://packages.unity.com/com.unity.xr.management (dist-tag latest 4.6.1; dependencies `com.unity.modules.xr` 1.0.0)
-- Local: `C:\Program Files\Unity\Hub\Editor\6000.6.11f1\Editor\Data\Managed\UnityEngine\UnityEngine.XRModule.xml` (`XRSettings.isDeviceActive`)
+- Unity 6000.6.11f1 editor, `UnityEngine.XRModule.xml` (`XRSettings.isDeviceActive`)
 
 ---
 
@@ -611,7 +611,7 @@ v4 had `Utilities/RuntimeCodeExecutor.cs` (251 lines, `#if UNITY_EDITOR && ODIN_
 - https://issuetracker.unity.com/issues/22361/cs1705-error-is-thrown-when-bclextensions-assemblies-override-higher-version-nuget-dependencies (As Designed, 6000.5.0a7+/6000.6.0a2)
 - https://openupm.com/blog/registry-changes-to-conform-to-net-standard-2-1-shipped-with-unity-2021-2-1e9753d49826/ and https://issuetracker.unity3d.com/issues/using-a-net-standard-2-dot-1-dll-that-references-system-dot-runtime-dot-compilerservices-dot-unsafe-via-nuget-results-in-missingmethodexception (history: Unsafe removed from Mono in 2021.2; search summaries only)
 - https://discussions.unity.com/t/com-unity-pipeline-ships-an-outdated-unsafe-dll-causing-missingmethodexception-after-collections-2-6-8/1735411 (duplicate Unsafe DLLs; search summary only)
-- Local: `C:/Program Files/Unity/Hub/Editor/6000.6.11f1/Editor/Data/BCLExtensions/` (`FrameworkList.xml`, `PackageOverrides.txt`, assembly versions read with `AssemblyName.GetAssemblyName`)
+- Unity 6000.6.11f1 editor, `Editor/Data/BCLExtensions` (`FrameworkList.xml`, `PackageOverrides.txt`, assembly versions read with `AssemblyName.GetAssemblyName`)
 - https://docs.unity.com/en-us/engine/6000.6/script-reference/unityengine/assemblies/currentassemblies/loadfrombytes
 - https://docs.unity.com/en-us/engine/6000.3/manual/programming-environment/scripting-backends/il2cpp/scripting-restrictions
 - https://raw.githubusercontent.com/xoofx/UnityNuGet/master/registry.json (Roslyn listed with `defineConstraints: ["UNITY_EDITOR"]`) and its README (scoped registry `https://unitynuget-registry.openupm.com`, scope `org.nuget`)
