@@ -1,6 +1,31 @@
 # Migrating from v4 to v5
 
-v5 turns the library into the UPM package `com.momsesimspcl.utilities` with no third-party dependencies. This file lists every removed, replaced or renamed API. It grows with each v5 pull request; sections marked *(PR 1)* come from the restructure.
+v5 turns the library into the UPM package `com.momsesimspcl.utilities` with no third-party dependencies. This file lists every removed, replaced or renamed API. Sections marked *(PR 1)* come from the restructure, the others from the group pull requests that reworked one area each.
+
+## Summary
+
+Upgrade in this order:
+
+1. **Install.** Unity 6000.6 or newer. Delete `Assets/Plugins/MomSesImSpcl`, then add the package from its git URL (see *Installation*). It needs only `com.unity.mathematics`; remove the hand-set scripting defines (`TMP`, `DOTWEEN`, `FMOD`, …).
+2. **Fix references and namespaces.** Asmdefs reference `MomSesImSpcl.Utilities` (the GUID of v4's `MomSesImSpcl` assembly is kept) and `MomSesImSpcl.Utilities.Editor`. Every `using MomSesImSpcl.*;` becomes `using MomSesImSpcl.Utilities;` or `using MomSesImSpcl.Utilities.Editor;`.
+3. **Fix compile errors** with the tables below. Most are renames (`Math` → `MathUtility`, `MathFx` → `Easing`, `Draw` → `DebugDraw`, `ArrayPoolSlice` → `PooledArray`, …) or removed helpers that the platform already has (`Mathf`, operators, LINQ). Anything that wrapped a third-party package (DOTween, FMOD, UniTask, ZLinq, Netcode, Rewired, …) is gone; see *Removed types*.
+4. **Move serialized data that doesn't carry over by itself.** Everything else loads unchanged.
+   - `SerializedDictionary` fields: copy the data into a native `Dictionary` field (*Migrating SerializedDictionary data*).
+   - `SelectableEntries`/`ReadonlySelectableEntries` (now `SelectableList<T>`): select the entries again.
+   - `Letterbox`: set `maxAspectWidth`/`maxAspectHeight` again and delete the old bar images; `CameraHelper` components: remove them.
+   - `RotationViewer` components become *Missing Script*: add a `TransformViewer`.
+   - Loads by itself: `Float4Parameter` → `Optional<Vector4>`, `SerializedTuple<T>` → `SerializedTuple<T, T>`, `InterfaceReference`, `PositionViewer` → `TransformViewer`, `WeightedShuffleBag` outcomes.
+5. **Check the behaviour changes** in each area's *Changed behaviour* list, above all: random helpers use `Unity.Mathematics.Random` and are main-thread only without a `ref Random` (group B), child searches use `activeInHierarchy` (group C), `EditorComponent`s are stripped from scenes at build time (group F), `WeightedShuffleBag` restarts its cycle after a load (group D).
+
+| Area | Section |
+|---|---|
+| Package, assemblies, namespaces, removed types | *Installation* to *Behaviour changes* (PR 1) |
+| Numeric, vector, quaternion and color extensions | Group A |
+| Collection, string and reflection extensions | Group B |
+| Utilities (`MathUtility`, `Easing`, `DebugDraw`, logging, `PlayerLoopHelper`, …) | Group E |
+| Unity object extensions (`Transform`, `Camera`, `GameObject`, UI, …) | Group C |
+| Components and editor | Group F |
+| Data types | Group D |
 
 ## Installation *(PR 1)*
 
@@ -10,7 +35,7 @@ v5 turns the library into the UPM package `com.momsesimspcl.utilities` with no t
 | Unity 6000.0+ | Unity 6000.6+ |
 | Assembly `MomSesImSpcl` (asmdef GUID `682192562fa5113408a38b895f98338f`, kept) | `MomSesImSpcl.Utilities` |
 | Assembly `MomSesImSpclEditor` | `MomSesImSpcl.Utilities.Editor` |
-| — | `MomSesImSpcl.Utilities.Odin` and `MomSesImSpcl.Utilities.Odin.Editor`: compiled only when `ODIN_INSPECTOR` is defined |
+| — | `MomSesImSpcl.Utilities.Odin.Editor` (the Odin `ChildLabelDrawer`): compiled only when `ODIN_INSPECTOR` is defined. The runtime `MomSesImSpcl.Utilities.Odin` of PR 1 is gone since group D. |
 | Hand-set scripting defines `TMP`, `ANIMATION`, `DOTWEEN`, `FMOD`, `UNITASK`, `ZLINQ`, `NETCODE`, `REWIRED`, `ACTK_IS_HERE`, `STEAMWORKS_NET`, `VR_BUILD` | None. Code that needs an optional Unity package compiles when the package is installed (`versionDefines`): `com.unity.ugui` (FPS, TMP and Selectable extensions), `com.unity.modules.animation` (AnimatorExtensions), `com.unity.modules.particlesystem` (ColorOverLifetimeExtensions). |
 | Required packages: Mathematics, Collections, Burst, Netcode, TextMeshPro | Required: `com.unity.mathematics` only. |
 
@@ -23,7 +48,7 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 | `MomSesImSpcl`, `MomSesImSpcl.Attributes`, `MomSesImSpcl.Components`, `MomSesImSpcl.Data`, `MomSesImSpcl.Extensions`, `MomSesImSpcl.Interfaces`, `MomSesImSpcl.Utilities.Comparers`, `MomSesImSpcl.Utilities.Logging` | `MomSesImSpcl.Utilities` |
 | `MomSesImSpcl.Editor`, `MomSesImSpcl.Editor.CustomEditors`, `MomSesImSpcl.Editor.PropertyDrawers` | `MomSesImSpcl.Utilities.Editor` |
 
-`MomSesImSpcl.Utilities.Math` and `MomSesImSpcl.Utilities.Console` share their names with `System.Math` and `System.Console`; with both `using System;` and `using MomSesImSpcl.Utilities;` qualify the one you mean.
+v4's `Math` and `Console` clashed with `System.Math` and `System.Console`; they are renamed to `MathUtility` and `EditorConsole` (group E).
 
 ## Removed types *(PR 1)*
 
