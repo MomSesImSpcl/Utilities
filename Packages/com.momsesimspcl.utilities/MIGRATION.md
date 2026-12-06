@@ -46,7 +46,7 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 
 | Removed | Use instead |
 |---|---|
-| `Randomizer` | `Unity.Mathematics.Random`. Extensions for full-range `long`/`ulong`/`decimal`, `char` and `string` follow in the random-helpers PR. |
+| `Randomizer` | `Unity.Mathematics.Random`. Extensions for full-range `long`/`ulong`/`decimal`, `char` and `string` are in `RandomExtensions` (group E). |
 | `PrimeNumberUseCase` and the prime seed table | A seed of your choice for `Unity.Mathematics.Random`. |
 | `CustomPool<T>`, `ConcurrentCustomPool<T>`, `CustomPoolBase<C,T>`, `ObjectPools`, `PoolWrapperBase<T>`, `ConcurrentPoolWrapperBase<T>`, `StringBuilderPoolWrapper`, `ConcurrentStringBuilderPoolWrapper` | `UnityEngine.Pool.ObjectPool<T>` / `GenericPool<T>` / `ListPool<T>`; for strings `string.Concat` or a `StringBuilder` you own. |
 | `MomSesImSpcl.Utilities.Pooling.ArrayPool<T>` (`Get`, `GetConcurrent`, `Return`, `ReturnConcurrent`, `LogArrayBuckets`) | `System.Buffers.ArrayPool<T>.Shared` (`Rent` returns an array of *at least* the requested length). |
@@ -283,3 +283,87 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 - `EstimateTime` counted the time since the last update twice, divided by one step too many, and overflowed when the current step passed the total.
 - `DeepCopy` recursed until the path was too long when the target was inside the source.
 - `PrettyJson`/`PrintPretty` compiled every entry once per element and built the text with `string +=`; they now compile each entry once and use a `StringBuilder`.
+
+## Utilities *(group E PR)*
+
+### Renamed
+
+| v4 | v5 | Note |
+|---|---|---|
+| `Math` | `MathUtility` | Avoids the clash with `System.Math`. |
+| `MathFx` (file `Mathfx.cs`) | `Easing` | Easing curves only, as `float` → `float` functions; see *Removed* and *Changed behaviour*. `Damp` and `SmoothClamp` moved to `MathUtility`. |
+| `Math.UnsignedToSignedAngle(Vector3)` | `MathUtility.ToSignedAngles(Vector3)` | |
+| `Draw` | `DebugDraw` | |
+| `Draw.Square(Vector2, Vector2, Vector2, Vector2, ...)` | `DebugDraw.Quad(Vector3, Vector3, Vector3, Vector3, ...)` | Vector2 arguments still convert. New `DebugDraw.Rect(Rect, color, duration, z)`. |
+| `Console.Clear` (runtime assembly) | `MomSesImSpcl.Utilities.Editor.EditorConsole.Clear` | Editor assembly; avoids the clash with `System.Console`. |
+| `PlayerLoopHelper.AddStaticLoop(parentType, type, update)` | `bool TryAdd(parentType, type, update)` | See *Changed behaviour*. |
+| `PlayerLoopHelper.RemoveStaticLoop(parentType, type)` | `bool TryRemove(type)` | Searches the whole loop; the parent isn't needed. |
+| `PlayerLoopHelper.PrintCurrentPlayerLoops(bool onlyUnityLoops)` | `string Describe(bool topLevelOnly)` | Returns the text instead of logging it, indented by depth; available in players too. |
+| `TimeResolution.MilliSeconds`, `MicroSeconds`, `NanoSeconds` | `Milliseconds`, `Microseconds`, `Nanoseconds` | .NET naming. |
+| `Benchmark.GetTime`, `GetSeconds`, `GetMilliSeconds`, `GetMicroSeconds`, `GetNanoSeconds`, `GetTicks`, `GetTimeAndMemory` | `Benchmark.Start(TimeResolution resolution = Auto)` | `using (Benchmark.Start()) { ... }` still logs at the end of the block. |
+| `FPSCounter.FloatFPS()`, `IntFPS()` | `FPSCounter.Update(unscaledDeltaTime)` once per frame, then `Fps` / `RoundedFps` | See *Fixed*. |
+
+### Removed
+
+| Removed | Use instead |
+|---|---|
+| `Math.Approximately(float, float)` | `Mathf.Approximately`. The `Vector3` and `double` overloads stay. |
+| `Math.CeilNormal` | `math.sign` (Unity.Mathematics). `Mathf.Sign(0)` returns 1, so it isn't a drop-in. |
+| `Math.GetBigger` | `Mathf.Max` or `System.Math.Max`. |
+| `Math.NearestPointLine` | `start + Vector3.Project(point - start, end - start)`. `MathUtility.NearestPointClamped` stays for segments. |
+| `Math.SignedToUnsignedAngle` | `Mathf.Repeat(angle, 360f)`. |
+| `Math.UnsignedToSignedAngle(float)` | `Mathf.DeltaAngle(0f, angle)`. |
+| `MathFx.CLerp` | `Mathf.LerpAngle`. |
+| `MathFx.Hermite` (all overloads) | `Mathf.SmoothStep` (clamps `t`, v4 didn't). |
+| `MathFx.Lerp` | `Mathf.LerpUnclamped`. |
+| `MathFx.SinErp`, `CosErp` | `Easing.SineOut(t)`, `Easing.SineIn(t)` with any lerp. |
+| `MathFx.BErp` | `Easing.ElasticOut(t)` (a different overshooting curve; see *Changed behaviour*). |
+| `MathFx.Bounce` | `Easing.BounceOut(t)` (a different curve; see *Changed behaviour*). |
+| `MathFx.SmoothSin` | `Easing.SineWave(t)`. |
+| `Vector2`/`Vector3` overloads of the `MathFx` curves | `Vector3.LerpUnclamped(a, b, Easing.X(t))`. |
+| `Vector2`/`Vector3` overloads of `MathFx.SmoothClamp` | `MathUtility.SmoothClamp` per component. |
+| `Benchmark.Run` | The Unity Performance Testing package's `Measure.Method` (warm-up, iterations, main thread). See the PR for the open decision. |
+| `PlatformDetector.Platform.WindowsHandheld` | Windows 10 Mobile is gone; Universal Windows Platform reports `Platform.Windows`. The values after `Server` move down by one. |
+
+### Changed signatures
+
+| v4 | v5 |
+|---|---|
+| `Axis` (`X = 0` … `XYZ = 6`) | `[Flags]`: `X = 1`, `Y = 2`, `XY = 3`, `Z = 4`, `XZ = 5`, `YZ = 6`, `XYZ = 7`. Test one axis with `(axis & Axis.Y) != 0`. `default(Axis)` is no longer `X`; serialized values change. |
+| `MathFx.Damp(start, end, smoothing, speed)` | `MathUtility.Damp(current, target, smoothing, deltaTimeSeconds)`. Same formula; the parameter says what it must be. The `Quaternion` overload uses `Slerp`. |
+| `Draw.Circle(center, direction, radius, color, duration)` | `DebugDraw.Circle(center, normal, radius, color, duration, segments = 64)` |
+| `Draw.Sphere(position, radius, color, duration)` | `DebugDraw.Sphere(center, radius, color, duration, segments = 32)` |
+| `Draw.Spheres(IEnumerable<Vector3>, ...)` | `DebugDraw.Spheres(ReadOnlySpan<Vector3>, ...)`; arrays convert implicitly, a `List<T>` with `ToArray()`. |
+| `Benchmark` (logs only) | Also exposes `Elapsed` (`TimeSpan`), `HeapGrowthBytes`, `IsStarted` and `ToString()`. |
+| `PlatformDetector.GetCurrentPlatform` (`#if` chain) | Same signature, decided at runtime from `Application.platform`. |
+
+### Changed behaviour
+
+- `DebugDraw` methods are `[Conditional("UNITY_EDITOR")]`: calls, including their arguments, are compiled out of player builds.
+- `DebugDraw.Sphere` draws three great circles (like `Gizmos.DrawWireSphere`) instead of a 2,736-line grid.
+- `Easing` curves are new formulas, written for this package (decision 9): `ElasticOut(t) = 1 - cos(3πt)·(1-t)³`, `BounceOut(t) = 1 - |cos(2.5πt)|·(1-t)²`. Both go from 0 to 1. v4's `Bounce(t)` was a bounce height that returned to 0 at `t = 1`; v4's `BErp` overshot with a different shape.
+- `Easing.SineWave(t)` goes 0 → 1 → 0 over one period, starting at 0. v4's `SmoothSin` started at the end value and stayed flat at the start value for half of each cycle (the lerp clamped it).
+- `MathUtility.SmoothClamp(value, min, max)` returns a value in `[min, max]`; v4 returned the normalized `0..1` value. `min == max` returns `min` instead of NaN.
+- `MathUtility.LinearToDecibel` treats gains below `1e-7` (including `0` and negative values) as `1e-7`, so the result is at least -140 dB. v4 returned -144 dB for exactly 0, NaN for negative gains, and far less than -144 just above 0.
+- `MathUtility.GreatestCommonDivisor` never returns a negative value.
+- `PlayerLoopHelper.TryAdd` finds the parent at any depth (e.g. `Update.ScriptRunBehaviourUpdate`), returns false instead of logging when the parent is missing, and returns false when the type is already in the loop (v4 added a second copy). In the editor, systems added in Play Mode are removed when Play Mode exits; v4's stayed and kept running in Edit Mode.
+- `PlatformDetector.GetCurrentPlatform` returns `Platform.Editor` in the editor, whatever the build target, and `Platform.Server` for Dedicated Server builds; Switch 2 reports `Platform.Switch`. In Web builds, `GetCurrentDeviceFamily` uses `Application.isMobilePlatform`.
+- `Benchmark` no longer forces a garbage collection at the start (v4's `GetTimeAndMemory` stalled the frame). The memory figure is the growth of the managed heap (`GC.GetTotalMemory`), counted over all threads; it drops when a collection runs in between. Unity's Mono has no per-thread allocation counter. `default(Benchmark)` reports nothing instead of the time since timestamp 0.
+- `RichTextColor` tags use lowercase names (`<color=red>`), as Unity's documentation lists them; v4 wrote `<color=Red>`.
+- `EditorConsole.Clear` throws `InvalidOperationException` when Unity's internal `LogEntries.Clear` is missing, instead of a `NullReferenceException`.
+
+### Added
+
+- `RandomExtensions` on `Unity.Mathematics.Random`, for what v4's `Randomizer` had and `Random` lacks (decision 2): `NextULong()`, `NextLong()` over the full range; `NextULong(min, max)`, `NextLong(min, max)` in `[min, max)` without modulo bias; `NextDecimal()` in `[0, 1)` and `NextDecimal(min, max)`; `NextChar()` (never a surrogate), `NextChar(alphabet)`; `NextString(length)`, `NextString(length, alphabet)`. Use them on your own `Random` or on `SharedRandom.Instance`. An empty range returns the minimum (v4 threw `DivideByZeroException`).
+- `PlayerLoopHelper.Contains(type)`, `MathUtility.Damp(Vector2, ...)`.
+
+### Fixed
+
+- `DecibelToLinear` returned `dB × 10^(dB/20)`: 0 dB gave 0 instead of 1, -6 dB gave -3.
+- `NearestPointClamped` and `NearestPointLine` returned NaN for a segment of zero length.
+- `UnsignedToSignedAngle` left angles below -180 unwrapped (-270 stayed -270 instead of 90).
+- `MathFx.Bounce` used 6.28 for 2π.
+- `Draw.Circle` never drew the segment from 0° to 1°; `Draw.Sphere` overshot the poles.
+- `FPSCounter` advanced the average on every read, so reading twice per frame counted that frame twice; it started from a frame time of 0, so the first frames read up to ten times too high; the smoothing depended on the frame rate. `Update` now weights each frame by its duration (time constant `smoothingSeconds`, default 0.5 s) and the first frame sets the average. The `FPS` component sets its text only when the rounded value changes.
+- `PlatformDetector`: the editor reported the build target's platform; the WebGL branch imported `IsMobileDevice` from a `.jslib` the package doesn't ship (link error).
+- `PlayerLoopHelper.AddStaticLoop` searched only the top-level phases.
