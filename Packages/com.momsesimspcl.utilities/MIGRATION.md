@@ -432,7 +432,7 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 
 - `CalculateFrustumPoints` with midpoints used the already-overwritten first point for the last midpoint.
 - `CanvasToWorldPosition` returned the camera position for every input on a perspective camera (viewport z = 0).
-- `CalculateSize` and the orthographic frustum corners were wrong for scaled camera transforms; `GetFrustumSize` is also correct for physical cameras with any gate fit (the `fieldOfView`/`aspect` formula isn't).
+- `GetFrustumSize` is correct for physical cameras with any gate fit; the `fieldOfView` × `aspect` formula isn't (verified: gate fit None, Horizontal and Fill give a different width).
 - `Transform.Local(offset, angles)` rotated the offset by `angles - localEulerAngles`, so `angles = 0` on a turned object rotated it backwards; it scaled by `localScale`. `OffsetPosition` rotates by `angles` only and scales by `lossyScale`.
 - `GetComponentInChildren` with `onlyDirectChildren` skipped the object's own components even with `excludeSelf = false`, and allocated an array per child; `GetComponentsInChildren` with both flags off returned only the object's own components. Lookups use `TryGetComponent`, which avoids the editor's fake-null `GetComponent` result.
 - `Object.Get<T>()` returned destroyed objects, threw `MissingReferenceException` on destroyed components and `ArgumentException` for a non-component `T` such as `Material`.
