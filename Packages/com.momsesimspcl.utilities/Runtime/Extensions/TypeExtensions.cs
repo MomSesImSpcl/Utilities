@@ -1,276 +1,283 @@
 #nullable enable
 using System;
+using System.Collections.Concurrent;
 using System.Linq;
 using System.Reflection;
-using UnityEngine;
+using System.Text;
 
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Contains extension methods for <see cref="Type"/>.
+    /// Contains extension methods for <see cref="Type"/>, and the shared, cached member access behind every reflection helper of this package.
     /// </summary>
     public static class TypeExtensions
     {
+        #region Fields
+        /// <summary>
+        /// Every field or property looked up so far, <c>null</c> when it doesn't exist. <br/>
+        /// <i>Thread safe, so the helpers work off the main thread.</i>
+        /// </summary>
+        private static readonly ConcurrentDictionary<(Type Type, string Name, BindingFlags Flags, bool IsField), MemberInfo?> members = new();
+        #endregion
+
         #region Methods
         /// <summary>
-        /// Returns the count of the enum values of the given <c>_Type</c>.
+        /// Gets the value of a static field through reflection.
         /// </summary>
-        /// <param name="_Type">The <see cref="Type"/> to get the enum count of.</param>
-        /// <returns>The count of the enum values of the given <c>_Type</c>.</returns>
-        public static int GetEnumCount(this Type _Type)
+        /// <param name="_Type">The <see cref="Type"/> that declares the field.</param>
+        /// <param name="_FieldName">The name of the field.</param>
+        /// <param name="_CombinedBindingFlags">The flags to find the field with.</param>
+        /// <typeparam name="V">The <see cref="Type"/> of the field.</typeparam>
+        /// <returns>The value of the field.</returns>
+        /// <exception cref="InvalidOperationException">When <paramref name="_Type"/> has no such field; the message lists every field it has.</exception>
+        /// <exception cref="InvalidCastException">When the value isn't a <typeparamref name="V"/>.</exception>
+        public static V? GetFieldValue<V>(this Type _Type, string _FieldName, CombinedBindingFlags _CombinedBindingFlags = CombinedBindingFlags.All)
         {
-            return _Type.GetEnumValues().Length;
+            return GetMemberValue<V>(_Type, null, _FieldName, _CombinedBindingFlags.AsBindingFlags(), true);
         }
 
         /// <summary>
-        /// Returns an array of the enum values of the given <c>_Type</c>.
+        /// Gets the value of a field through reflection, as declared in <paramref name="_Type"/>. <br/>
+        /// <i>Use it to read a private field of a base class of <paramref name="_Instance"/>.</i>
         /// </summary>
-        /// <typeparam name="T">The type of the enum.</typeparam>
-        /// <param name="_Type">The <see cref="Type"/> to get the enum values of.</param>
-        /// <returns>An array of the enum values of the given <c>_Type</c>.</returns>
-        public static T[] GetEnumValues<T>(this Type _Type)
+        /// <param name="_Type">The <see cref="Type"/> that declares the field.</param>
+        /// <param name="_Instance">The object that holds the field, or <c>null</c> for a static field.</param>
+        /// <param name="_FieldName">The name of the field.</param>
+        /// <param name="_CombinedBindingFlags">The flags to find the field with.</param>
+        /// <typeparam name="V">The <see cref="Type"/> of the field.</typeparam>
+        /// <returns>The value of the field.</returns>
+        /// <exception cref="InvalidOperationException">When <paramref name="_Type"/> has no such field; the message lists every field it has.</exception>
+        /// <exception cref="InvalidCastException">When the value isn't a <typeparamref name="V"/>.</exception>
+        public static V? GetFieldValue<V>(this Type _Type, object? _Instance, string _FieldName, CombinedBindingFlags _CombinedBindingFlags = CombinedBindingFlags.All)
         {
-            return (T[])_Type.GetEnumValues();
+            return GetMemberValue<V>(_Type, _Instance, _FieldName, _CombinedBindingFlags.AsBindingFlags(), true);
         }
-        
+
         /// <summary>
-        /// Gets the value of a static Field through reflection.
+        /// Gets the value of a static property through reflection.
         /// </summary>
-        /// <param name="_Type">The <see cref="Type"/> in which the Field is located.</param>
-        /// <param name="_FieldName">The name of the Field.</param>
-        /// <param name="_CombinedBindingFlags">Optional <see cref="CombinedBindingFlags"/> to find the Field.</param>
-        /// <typeparam name="V">The <see cref="Type"/> of the Field.</typeparam>
-        /// <returns>The Field value.</returns>
-        public static V GetFieldValue<V>(this Type _Type, string _FieldName, CombinedBindingFlags _CombinedBindingFlags = CombinedBindingFlags.All)
+        /// <param name="_Type">The <see cref="Type"/> that declares the property.</param>
+        /// <param name="_PropertyName">The name of the property.</param>
+        /// <param name="_CombinedBindingFlags">The flags to find the property with.</param>
+        /// <typeparam name="V">The <see cref="Type"/> of the property.</typeparam>
+        /// <returns>The value of the property.</returns>
+        /// <exception cref="InvalidOperationException">When <paramref name="_Type"/> has no such property; the message lists every property it has.</exception>
+        /// <exception cref="InvalidCastException">When the value isn't a <typeparamref name="V"/>.</exception>
+        public static V? GetPropertyValue<V>(this Type _Type, string _PropertyName, CombinedBindingFlags _CombinedBindingFlags = CombinedBindingFlags.All)
         {
-            // ReSharper disable VariableHidesOuterVariable
-            return _Type.GetMemberValue<V,FieldInfo>(null, _FieldName, 
-                _Type => _Type.GetField(_FieldName, _CombinedBindingFlags.AsBindingFlags()), 
-                _Type => _Type.GetFields(CombinedBindingFlags.All.AsBindingFlags()));
-            // ReSharper restore VariableHidesOuterVariable
+            return GetMemberValue<V>(_Type, null, _PropertyName, _CombinedBindingFlags.AsBindingFlags(), false);
         }
-        
+
         /// <summary>
-        /// Gets the value of a Field through reflection.
+        /// Gets the value of a property through reflection, as declared in <paramref name="_Type"/>.
         /// </summary>
-        /// <param name="_Type">The <see cref="Type"/> in which the Field is located.</param>
-        /// <param name="_Instance">The instance of the <see cref="object"/> that holds the Field.</param>
-        /// <param name="_FieldName">The name of the Field.</param>
-        /// <param name="_CombinedBindingFlags">Optional <see cref="CombinedBindingFlags"/> to find the Field.</param>
-        /// <typeparam name="V">The <see cref="Type"/> of the Field.</typeparam>
-        /// <returns>The Field value.</returns>
-        public static V GetFieldValue<V>(this Type _Type, object _Instance, string _FieldName, CombinedBindingFlags _CombinedBindingFlags = CombinedBindingFlags.All)
+        /// <param name="_Type">The <see cref="Type"/> that declares the property.</param>
+        /// <param name="_Instance">The object that holds the property, or <c>null</c> for a static property.</param>
+        /// <param name="_PropertyName">The name of the property.</param>
+        /// <param name="_CombinedBindingFlags">The flags to find the property with.</param>
+        /// <typeparam name="V">The <see cref="Type"/> of the property.</typeparam>
+        /// <returns>The value of the property.</returns>
+        /// <exception cref="InvalidOperationException">When <paramref name="_Type"/> has no such property; the message lists every property it has.</exception>
+        /// <exception cref="InvalidCastException">When the value isn't a <typeparamref name="V"/>.</exception>
+        public static V? GetPropertyValue<V>(this Type _Type, object? _Instance, string _PropertyName, CombinedBindingFlags _CombinedBindingFlags = CombinedBindingFlags.All)
         {
-            // ReSharper disable VariableHidesOuterVariable
-            return _Type.GetMemberValue<V,FieldInfo>(_Instance, _FieldName, 
-                _Type => _Type.GetField(_FieldName, _CombinedBindingFlags.AsBindingFlags()), 
-                _Type => _Type.GetFields(CombinedBindingFlags.All.AsBindingFlags()));
-            // ReSharper restore VariableHidesOuterVariable
+            return GetMemberValue<V>(_Type, _Instance, _PropertyName, _CombinedBindingFlags.AsBindingFlags(), false);
         }
-        
+
         /// <summary>
-        /// Gets the value of a static Property through reflection.
+        /// Checks if this <see cref="Type"/> implements <paramref name="_InterfaceType"/>.
         /// </summary>
-        /// <param name="_Type">The <see cref="Type"/> in which the Property is located.</param>
-        /// <param name="_PropertyName">The name of the Property.</param>
-        /// <param name="_CombinedBindingFlags">Optional <see cref="CombinedBindingFlags"/> to find the Property.</param>
-        /// <typeparam name="V">The <see cref="Type"/> of the Property.</typeparam>
-        /// <returns>The Property value.</returns>
-        public static V GetPropertyValue<V>(this Type _Type, string _PropertyName, CombinedBindingFlags _CombinedBindingFlags = CombinedBindingFlags.All)
-        {
-            // ReSharper disable VariableHidesOuterVariable
-            return _Type.GetMemberValue<V,PropertyInfo>(null, _PropertyName, 
-                _Type => _Type.GetProperty(_PropertyName, _CombinedBindingFlags.AsBindingFlags()), 
-                _Type => _Type.GetProperties(CombinedBindingFlags.All.AsBindingFlags()));
-            // ReSharper restore VariableHidesOuterVariable
-        }
-        
-        /// <summary>
-        /// Gets the value of a Property through reflection.
-        /// </summary>
-        /// <param name="_Type">The <see cref="Type"/> in which the Property is located.</param>
-        /// <param name="_Instance">The instance of the <see cref="object"/> that holds the Property.</param>
-        /// <param name="_PropertyName">The name of the Property.</param>
-        /// <param name="_CombinedBindingFlags">Optional <see cref="CombinedBindingFlags"/> to find the Property.</param>
-        /// <typeparam name="V">The <see cref="Type"/> of the Property.</typeparam>
-        /// <returns>The Property value.</returns>
-        public static V GetPropertyValue<V>(this Type _Type, object _Instance, string _PropertyName, CombinedBindingFlags _CombinedBindingFlags = CombinedBindingFlags.All)
-        {
-            // ReSharper disable VariableHidesOuterVariable
-            return _Type.GetMemberValue<V,PropertyInfo>(_Instance, _PropertyName, 
-                _Type => _Type.GetProperty(_PropertyName, _CombinedBindingFlags.AsBindingFlags()), 
-                _Type => _Type.GetProperties(CombinedBindingFlags.All.AsBindingFlags()));
-            // ReSharper restore VariableHidesOuterVariable
-        }
-        
-        /// <summary>
-        /// Sets the value of a static member through reflection.
-        /// </summary>
-        /// <param name="_Type">The <see cref="Type"/> in which the member is located.</param>
-        /// <param name="_Instance">The instance of the <see cref="object"/> that holds the member, or <c>null</c> if the member is static.</param>
-        /// <param name="_MemberName">The name of the member whose value to get.</param>
-        /// <param name="_GetMember">Should be <see cref="Type.GetField(string,BindingFlags)"/> or <see cref="Type.GetProperty(string,BindingFlags)"/>.</param>
-        /// <param name="_FallbackMembers">
-        /// In case the Field/Property could not be found, this will print all Fields/Properties of the given <see cref="Type"/>. <br/>
-        /// <i>Should be <see cref="Type.GetFields(BindingFlags)"/> or <see cref="Type.GetProperties(BindingFlags)"/>.</i>
+        /// <param name="_Type">The <see cref="Type"/> to check.</param>
+        /// <param name="_InterfaceType">
+        /// The interface, closed (<c>IList&lt;int&gt;</c>) or open (<c>IList&lt;&gt;</c>). <br/>
+        /// <i>An interface counts as implementing itself.</i>
         /// </param>
-        /// <typeparam name="V">The <see cref="Type"/> of the member.</typeparam>
-        /// <typeparam name="I">The concrete <see cref="Type"/> of the <see cref="MemberInfo"/>.</typeparam>
-        /// <returns>The value of the member.</returns>
-        /// <exception cref="NotSupportedException">When the <see cref="MemberInfo"/> is not a <see cref="FieldInfo"/> or <see cref="PropertyInfo"/>.</exception>
-        /// <exception cref="InvalidCastException">When the given <see cref="Type"/> <c>V</c> does not match the <see cref="Type"/> of the member"/>.</exception>
-        /// <exception cref="InvalidOperationException">When the given <see cref="Type"/> <c>T</c> does not contain a member with the given name.</exception>
-        private static V GetMemberValue<V,I>(this Type _Type, object? _Instance, string _MemberName, Func<Type,I> _GetMember, Func<Type,I[]> _FallbackMembers) where I : MemberInfo
+        /// <param name="_TypeArguments">
+        /// For an open <paramref name="_InterfaceType"/>: the type arguments it must be implemented with. <br/>
+        /// <i>Leave empty to accept any type arguments.</i>
+        /// </param>
+        /// <returns>True if this <see cref="Type"/> implements <paramref name="_InterfaceType"/>, false otherwise.</returns>
+        /// <exception cref="ArgumentException">When <paramref name="_InterfaceType"/> isn't an interface, or <paramref name="_TypeArguments"/> are given for a closed one.</exception>
+        public static bool ImplementsInterface(this Type _Type, Type _InterfaceType, params Type[] _TypeArguments)
         {
-            if (_GetMember(_Type) is {} _memberInfo)
+            if (!_InterfaceType.IsInterface)
             {
-                var _memberValue = _memberInfo switch
-                {
-                    FieldInfo _fieldInfo => _fieldInfo.GetValue(_Instance),
-                    PropertyInfo _propertyInfo => _propertyInfo.GetValue(_Instance),
-                    _ => throw new NotSupportedException($"The Member: [{_MemberName.Bold()}], is not a Field or Property and cannot be accessed using GetValue.")
-                };
-                
-                if (_memberValue is V _value)
-                {
-                    return _value;
-                }
-                
-                throw new InvalidCastException($"The given Type: [{typeof(V).Name.Bold()}], does not match the Type of [{_MemberName.Bold()}]: [{_memberValue.GetType().Name.Bold()}].");
+                throw new ArgumentException($"[{_InterfaceType.Name.Bold()}] is not an interface.", nameof(_InterfaceType));
             }
 
-            throw new InvalidOperationException(GenericExtensions.FallbackMemberMessage(_Type, _MemberName, _FallbackMembers));
-        }
+            if (!_InterfaceType.IsGenericTypeDefinition)
+            {
+                if (_TypeArguments.Length != 0)
+                {
+                    throw new ArgumentException($"Type arguments only apply to an open generic interface, not to [{_InterfaceType.Name.Bold()}].", nameof(_TypeArguments));
+                }
 
-        /// <summary>
-        /// Checks if this <see cref="Type"/> implements the given <c>_InterfaceType</c>.
-        /// </summary>
-        /// <param name="_Type">The <see cref="Type"/> to check for the interface implementation.</param>
-        /// <param name="_InterfaceType">The <see cref="Type"/> of the interface to check for.</param>
-        /// <returns><c>true</c> if this <see cref="Type"/> implements the given <c>_InterfaceType</c>, otherwise <c>false</c>.</returns>
-        public static bool ImplementsInterface(this Type _Type, Type _InterfaceType)
-        {
-            return _InterfaceType.IsGenericTypeDefinition switch
+                return _Type == _InterfaceType || Array.IndexOf(_Type.GetInterfaces(), _InterfaceType) >= 0;
+            }
+
+            if (Matches(_Type, _InterfaceType, _TypeArguments))
             {
-                false => _InterfaceType.IsAssignableFrom(_Type),
-                true => _Type.GetInterfaces()
-                    .Any(_Interface => _Interface.IsGenericType && _Interface.GetGenericTypeDefinition() == _InterfaceType)
-            };
-        }
-        
-        /// <summary>
-        /// Checks if this <see cref="Type"/> implements the given <c>_InterfaceType</c>.
-        /// </summary>
-        /// <param name="_Type">The <see cref="Type"/> to check for the interface implementation.</param>
-        /// <param name="_InterfaceType">The <see cref="Type"/> of the interface to check for.</param>
-        /// <param name="_ParameterTypes">
-        /// Optional parameter <see cref="Type"/>s if the interface has generic parameters. <br/>
-        /// <i>If the interface has generic parameters and this is left empty, the method will still return <c>true</c> if this <see cref="Type"/> implements the given <c>_InterfaceType</c>.</i> <br/>
-        /// <i>If this is not empty, this method will only return <c>true</c> if the given <see cref="Type"/>s exactly match the parameter <see cref="Type"/>s of the interface.</i>
-        /// </param>
-        /// <returns><c>true</c> if this <see cref="Type"/> implements the given <c>_InterfaceType</c>, otherwise <c>flase</c>.</returns>
-        public static bool ImplementsInterface(this Type _Type, Type _InterfaceType, params Type[] _ParameterTypes)
-        {
-            if (_ParameterTypes.Length == 0)
-            {
-                throw new ArgumentException($"{nameof(_ParameterTypes)} is empty.");
+                return true;
             }
 
             foreach (var _interface in _Type.GetInterfaces())
             {
-                if (!_interface.IsGenericType || _interface.GetGenericTypeDefinition() != _InterfaceType)
-                {
-                    continue;
-                }
-
-                var _arguments = _interface.GetGenericArguments();
-
-                if (_arguments.Length == _ParameterTypes.Length && _arguments.SequenceEqual(_ParameterTypes))
+                if (Matches(_interface, _InterfaceType, _TypeArguments))
                 {
                     return true;
                 }
             }
-                
+
             return false;
+
+            static bool Matches(Type _Candidate, Type _Definition, Type[] _Arguments)
+            {
+                if (!_Candidate.IsGenericType || _Candidate.GetGenericTypeDefinition() != _Definition)
+                {
+                    return false;
+                }
+
+                if (_Arguments.Length == 0)
+                {
+                    return true;
+                }
+
+                return _Candidate.GetGenericArguments().SequenceEqual(_Arguments);
+            }
         }
-        
+
         /// <summary>
-        /// Sets the value of a static Field through reflection.
+        /// Sets the value of a static field through reflection.
         /// </summary>
-        /// <param name="_Type">The <see cref="Type"/> in which the Field is located.</param>
-        /// <param name="_FieldName">The name of the Field whose value to set.</param>
-        /// <param name="_Value">The value to set to the Field.</param>
-        /// <param name="_CombinedBindingFlags">Optional <see cref="CombinedBindingFlags"/> to find the Field.</param>
-        /// <typeparam name="V">The <see cref="Type"/> of the Field.</typeparam>
-        /// <returns><c>true</c> if the value of the Field was successfully set, otherwise <c>false</c>.</returns>
+        /// <param name="_Type">The <see cref="Type"/> that declares the field.</param>
+        /// <param name="_FieldName">The name of the field.</param>
+        /// <param name="_Value">The value to set.</param>
+        /// <param name="_CombinedBindingFlags">The flags to find the field with.</param>
+        /// <typeparam name="V">The <see cref="Type"/> of the field.</typeparam>
+        /// <returns>True if the field was found and set, false if <paramref name="_Type"/> has no such field.</returns>
         public static bool SetFieldValue<V>(this Type _Type, string _FieldName, V _Value, CombinedBindingFlags _CombinedBindingFlags = CombinedBindingFlags.All)
         {
-            // ReSharper disable VariableHidesOuterVariable
-            return SetMemberValue(_Type, _FieldName, _Type => _Type.GetField(_FieldName, _CombinedBindingFlags.AsBindingFlags()), _FieldInfo =>
-            {
-                _FieldInfo.SetValue(null, _Value);
-                
-            }, _Value, _Type => _Type.GetFields(CombinedBindingFlags.All.AsBindingFlags()));
-            // ReSharper restore VariableHidesOuterVariable
+            return SetMemberValue(_Type, null, _FieldName, _Value, _CombinedBindingFlags.AsBindingFlags(), true);
         }
-        
+
         /// <summary>
-        /// Sets the value of a static Property through reflection.
+        /// Sets the value of a static property through reflection. <br/>
+        /// <i>A read-only auto-property is set through its backing field.</i>
         /// </summary>
-        /// <param name="_Type">The <see cref="Type"/> in which the Property is located.</param>
-        /// <param name="_PropertyName">The name of the Property whose value to set.</param>
-        /// <param name="_Value">The value to set to the Property.</param>
-        /// <param name="_CombinedBindingFlags">Optional <see cref="CombinedBindingFlags"/> to find the Property.</param>
-        /// <typeparam name="V">The <see cref="Type"/> of the Property.</typeparam>
-        /// <returns><c>true</c> if the value of the Property was successfully set, otherwise <c>false</c>.</returns>
+        /// <param name="_Type">The <see cref="Type"/> that declares the property.</param>
+        /// <param name="_PropertyName">The name of the property.</param>
+        /// <param name="_Value">The value to set.</param>
+        /// <param name="_CombinedBindingFlags">The flags to find the property with.</param>
+        /// <typeparam name="V">The <see cref="Type"/> of the property.</typeparam>
+        /// <returns>True if the property was found and set, false if <paramref name="_Type"/> has no such property.</returns>
+        /// <exception cref="InvalidOperationException">When the property has no setter and no backing field.</exception>
         public static bool SetPropertyValue<V>(this Type _Type, string _PropertyName, V _Value, CombinedBindingFlags _CombinedBindingFlags = CombinedBindingFlags.All)
         {
-            // ReSharper disable VariableHidesOuterVariable
-            return SetMemberValue(_Type, _PropertyName, _Type => _Type.GetProperty(_PropertyName, _CombinedBindingFlags.AsBindingFlags()), _PropertyInfo =>
-            {
-                _PropertyInfo.SetValue(null, _Value);
-                
-            }, _Value, _Type => _Type.GetProperties(CombinedBindingFlags.All.AsBindingFlags()));
-            // ReSharper restore VariableHidesOuterVariable
+            return SetMemberValue(_Type, null, _PropertyName, _Value, _CombinedBindingFlags.AsBindingFlags(), false);
         }
 
         /// <summary>
-        /// Sets the value of a static member through reflection.
+        /// Finds a field or property, cached per <see cref="Type"/>, name and flags.
         /// </summary>
-        /// <param name="_Type">The <see cref="Type"/> in which the member is located.</param>
-        /// <param name="_MemberName">The name of the member whose value to set.</param>
-        /// <param name="_GetMethod">Should be <see cref="Type.GetField(string,BindingFlags)"/> or <see cref="Type.GetProperty(string,BindingFlags)"/>.</param>
-        /// <param name="_SetMethod">Should be <see cref="FieldInfo"/>.<see cref="FieldInfo.SetValue(object,object)"/> or <see cref="PropertyInfo"/>.<see cref="PropertyInfo.SetValue(object,object)"/>.</param>
-        /// <param name="_Value">The value to set to the Field.</param>
-        /// <param name="_FallbackMembers">
-        /// In case the Field/Property could not be found, this will print all Fields/Properties of the given <see cref="Type"/>. <br/>
-        /// <i>Should be <see cref="Type.GetFields(BindingFlags)"/> or <see cref="Type.GetProperties(BindingFlags)"/>.</i>
-        /// </param>
-        /// <typeparam name="V">The <see cref="Type"/> of the Field.</typeparam>
-        /// <typeparam name="I">The concrete <see cref="Type"/> of the <see cref="MemberInfo"/>.</typeparam>
-        /// <exception cref="InvalidOperationException">When the member is a Property without a setter and no accessible backing field.</exception>
-        /// <returns><c>true</c> if the value of the member was successfully set, otherwise <c>false</c>.</returns>
-        private static bool SetMemberValue<V,I>(Type _Type, string _MemberName, Func<Type,I> _GetMethod, Action<I> _SetMethod, V _Value, Func<Type,I[]> _FallbackMembers) where I : MemberInfo
+        /// <param name="_Type">The <see cref="Type"/> to search.</param>
+        /// <param name="_Name">The name of the member.</param>
+        /// <param name="_BindingFlags">The flags to search with.</param>
+        /// <param name="_IsField">True for a field, false for a property.</param>
+        /// <returns>The member, or <c>null</c> when <paramref name="_Type"/> has none.</returns>
+        internal static MemberInfo? FindMember(Type _Type, string _Name, BindingFlags _BindingFlags, bool _IsField)
         {
-            if (_GetMethod(_Type) is {} _memberInfo)
+            return members.GetOrAdd((_Type, _Name, _BindingFlags, _IsField), static _Key => _Key.IsField
+                ? _Key.Type.GetField(_Key.Name, _Key.Flags)
+                : _Key.Type.GetProperty(_Key.Name, _Key.Flags));
+        }
+
+        /// <summary>
+        /// Reads a field or property of <paramref name="_Instance"/>.
+        /// </summary>
+        /// <param name="_Type">The <see cref="Type"/> to search the member in.</param>
+        /// <param name="_Instance">The object that holds the member, or <c>null</c> for a static member.</param>
+        /// <param name="_Name">The name of the member.</param>
+        /// <param name="_BindingFlags">The flags to search with.</param>
+        /// <param name="_IsField">True for a field, false for a property.</param>
+        /// <typeparam name="V">The <see cref="Type"/> of the member.</typeparam>
+        /// <returns>The value of the member; <c>null</c> stays <c>null</c>.</returns>
+        /// <exception cref="InvalidOperationException">When <paramref name="_Type"/> has no such member.</exception>
+        /// <exception cref="InvalidCastException">When the value isn't a <typeparamref name="V"/>.</exception>
+        internal static V? GetMemberValue<V>(Type _Type, object? _Instance, string _Name, BindingFlags _BindingFlags, bool _IsField)
+        {
+            var _value = FindMember(_Type, _Name, _BindingFlags, _IsField) switch
             {
-                if (_memberInfo is PropertyInfo { CanWrite: false })
-                {
-                    if (!_Type.SetFieldValue($"<{_MemberName}>k__BackingField", _Value))
+                FieldInfo _field => _field.GetValue(_Instance),
+                PropertyInfo _property => _property.GetValue(_Instance),
+                _ => throw new InvalidOperationException(MissingMemberMessage(_Type, _Name, _IsField))
+            };
+
+            return _value switch
+            {
+                V _typed => _typed,
+                null when default(V) is null => default,
+                _ => throw new InvalidCastException($"[{_Name.Bold()}] holds a [{(_value?.GetType().Name ?? "null").Bold()}], not a [{typeof(V).Name.Bold()}].")
+            };
+        }
+
+        /// <summary>
+        /// Writes a field or property of <paramref name="_Instance"/>. <br/>
+        /// <i>A read-only auto-property is written through its backing field.</i>
+        /// </summary>
+        /// <param name="_Type">The <see cref="Type"/> to search the member in.</param>
+        /// <param name="_Instance">The object that holds the member, boxed for a struct, or <c>null</c> for a static member.</param>
+        /// <param name="_Name">The name of the member.</param>
+        /// <param name="_Value">The value to set.</param>
+        /// <param name="_BindingFlags">The flags to search with.</param>
+        /// <param name="_IsField">True for a field, false for a property.</param>
+        /// <typeparam name="V">The <see cref="Type"/> of the member.</typeparam>
+        /// <returns>True if the member was found and set, false otherwise.</returns>
+        /// <exception cref="InvalidOperationException">When a property has no setter and no backing field.</exception>
+        internal static bool SetMemberValue<V>(Type _Type, object? _Instance, string _Name, V _Value, BindingFlags _BindingFlags, bool _IsField)
+        {
+            switch (FindMember(_Type, _Name, _BindingFlags, _IsField))
+            {
+                case FieldInfo _field:
+                    _field.SetValue(_Instance, _Value);
+                    return true;
+                case PropertyInfo { CanWrite: true } _property:
+                    _property.SetValue(_Instance, _Value);
+                    return true;
+                case PropertyInfo _property:
+                    var _scope = _property.GetMethod!.IsStatic ? BindingFlags.Static : BindingFlags.Instance;
+
+                    if (FindMember(_property.DeclaringType!, $"<{_Name}>k__BackingField", BindingFlags.NonPublic | _scope, true) is not FieldInfo _backingField)
                     {
-                        throw new InvalidOperationException($"The property [{_MemberName.Bold()}] has no setter and no accessible backing field was found.");
+                        throw new InvalidOperationException($"The property [{_Name.Bold()}] has no setter and no backing field.");
                     }
-                }
-                else
-                {
-                    _SetMethod(_memberInfo);
-                }
-                
-                return true;
+
+                    _backingField.SetValue(_Instance, _Value);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// Builds the message for a missing member, listing every member of that kind in <paramref name="_Type"/>.
+        /// </summary>
+        /// <param name="_Type">The searched <see cref="Type"/>.</param>
+        /// <param name="_Name">The name that wasn't found.</param>
+        /// <param name="_IsField">True for fields, false for properties.</param>
+        /// <returns>The message.</returns>
+        private static string MissingMemberMessage(Type _Type, string _Name, bool _IsField)
+        {
+            const BindingFlags ALL = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+            var _kind = _IsField ? "field" : "property";
+            var _message = new StringBuilder($"Could not find the {_kind} [{_Name.Bold()}] in [{_Type.Name.Bold()}]. Its {_kind} names:");
+            MemberInfo[] _members = _IsField ? _Type.GetFields(ALL) : _Type.GetProperties(ALL);
+
+            foreach (var _member in _members)
+            {
+                _message.AppendLine().Append("- ").AppendItalic(_member.Name);
             }
 
-            Debug.LogError(GenericExtensions.FallbackMemberMessage(_Type, _MemberName, _FallbackMembers));
-            return false;
+            return _message.ToString();
         }
         #endregion
     }

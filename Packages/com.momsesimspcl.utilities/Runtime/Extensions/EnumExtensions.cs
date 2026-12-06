@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
@@ -30,7 +29,7 @@ namespace MomSesImSpcl.Utilities
         /// <returns>The name, or <c>null</c> for an undefined value or a combination of flags.</returns>
         public static string GetName<E>(this E _EnumValue) where E : unmanaged, Enum
         {
-            return EnumNames<E>.Names.TryGetValue(_EnumValue, out var _name) ? _name : null;
+            return EnumInfo<E>.Names.TryGetValue(_EnumValue, out var _name) ? _name : null;
         }
 
         /// <summary>
@@ -148,36 +147,6 @@ namespace MomSesImSpcl.Utilities
             if (Unsafe.SizeOf<E>() != Unsafe.SizeOf<T>())
             {
                 throw new ArgumentException($"The Enum {typeof(E).Name.Bold()} uses {Enum.GetUnderlyingType(typeof(E)).Name.Bold()} as its underlying type and can't be converted into {typeof(T).Name.Bold()}.");
-            }
-        }
-        #endregion
-
-        #region Types
-        /// <summary>
-        /// Caches the names of the values of <typeparamref name="E"/>.
-        /// </summary>
-        /// <typeparam name="E">The <see cref="Enum"/> type.</typeparam>
-        private static class EnumNames<E> where E : unmanaged, Enum
-        {
-            /// <summary>
-            /// The name of every defined value; a value with several names keeps one of them.
-            /// </summary>
-            internal static readonly Dictionary<E, string> Names = CreateNames();
-
-            /// <summary>
-            /// Builds <see cref="Names"/>.
-            /// </summary>
-            /// <returns>The name of every defined value.</returns>
-            private static Dictionary<E, string> CreateNames()
-            {
-                var _names = new Dictionary<E, string>();
-
-                foreach (var _field in typeof(E).GetFields(BindingFlags.Public | BindingFlags.Static))
-                {
-                    _names.TryAdd((E)_field.GetValue(null), _field.Name);
-                }
-
-                return _names;
             }
         }
         #endregion
