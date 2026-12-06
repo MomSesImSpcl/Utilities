@@ -1,0 +1,103 @@
+using NUnit.Framework;
+using UnityEngine;
+
+namespace MomSesImSpcl.Utilities.Tests
+{
+    /// <summary>
+    /// EditMode tests for the helpers in <c>Runtime/Utilities</c>.
+    /// </summary>
+    internal sealed class UtilitiesTests
+    {
+        #region Methods
+        /// <summary>
+        /// <see cref="MathUtility.DecibelToLinear"/> returns <c>10^(dB / 20)</c>; v4 multiplied it by the decibels again.
+        /// </summary>
+        [Test]
+        public void Decibel_RoundTrips()
+        {
+            Assert.AreEqual(1f, MathUtility.DecibelToLinear(0f), 1e-6f);
+            Assert.AreEqual(.501f, MathUtility.DecibelToLinear(-6f), 1e-3f);
+            Assert.AreEqual(-6f, MathUtility.LinearToDecibel(MathUtility.DecibelToLinear(-6f)), 1e-4f);
+            Assert.AreEqual(-140f, MathUtility.LinearToDecibel(0f), 1e-4f);
+            Assert.AreEqual(-140f, MathUtility.LinearToDecibel(-1f), 1e-4f);
+        }
+
+        /// <summary>
+        /// <see cref="MathUtility.GreatestCommonDivisor"/> is never negative.
+        /// </summary>
+        [Test]
+        public void GreatestCommonDivisor_NotNegative()
+        {
+            Assert.AreEqual(6, MathUtility.GreatestCommonDivisor(12, 18));
+            Assert.AreEqual(6, MathUtility.GreatestCommonDivisor(-12, 18));
+            Assert.AreEqual(5, MathUtility.GreatestCommonDivisor(0, -5));
+            Assert.AreEqual(0, MathUtility.GreatestCommonDivisor(0, 0));
+        }
+
+        /// <summary>
+        /// <see cref="MathUtility.NearestPointClamped"/> clamps to the segment and handles a zero-length segment; v4 returned NaN for it.
+        /// </summary>
+        [Test]
+        public void NearestPointClamped_ClampsAndHandlesZeroLength()
+        {
+            Assert.AreEqual(new Vector3(2f, 0f, 0f), MathUtility.NearestPointClamped(Vector3.zero, new Vector3(4f, 0f, 0f), new Vector3(2f, 3f, 0f)));
+            Assert.AreEqual(new Vector3(4f, 0f, 0f), MathUtility.NearestPointClamped(Vector3.zero, new Vector3(4f, 0f, 0f), new Vector3(9f, 1f, 0f)));
+            Assert.AreEqual(Vector3.one, MathUtility.NearestPointClamped(Vector3.one, Vector3.one, Vector3.zero));
+        }
+
+        /// <summary>
+        /// <see cref="MathUtility.ToSignedAngles"/> wraps every input into <c>[-180, 180]</c>; v4 left values below <c>-180</c>.
+        /// </summary>
+        [Test]
+        public void ToSignedAngles_Wraps()
+        {
+            Assert.AreEqual(new Vector3(90f, -90f, 180f), MathUtility.ToSignedAngles(new Vector3(-270f, 270f, 180f)));
+        }
+
+        /// <summary>
+        /// <see cref="MathUtility.SmoothClamp"/> returns a value in the range; v4 returned the normalized value and NaN for an empty range.
+        /// </summary>
+        [Test]
+        public void SmoothClamp_ReturnsValueInRange()
+        {
+            Assert.AreEqual(5f, MathUtility.SmoothClamp(5f, 0f, 10f), 1e-5f);
+            Assert.AreEqual(10f, MathUtility.SmoothClamp(20f, 0f, 10f));
+            Assert.AreEqual(3f, MathUtility.SmoothClamp(1f, 3f, 3f));
+        }
+
+        /// <summary>
+        /// <see cref="MathUtility.Damp(float, float, float, float, float)"/> moves the same distance in one step of a second as in two of half a second.
+        /// </summary>
+        [Test]
+        public void Damp_FrameRateIndependent()
+        {
+            var _oneStep = MathUtility.Damp(0f, 100f, .25f, 1f, 0f);
+            var _twoSteps = MathUtility.Damp(MathUtility.Damp(0f, 100f, .25f, .5f, 0f), 100f, .25f, .5f, 0f);
+
+            Assert.AreEqual(75f, _oneStep, 1e-3f);
+            Assert.AreEqual(_oneStep, _twoSteps, 1e-3f);
+            Assert.AreEqual(100f, MathUtility.Damp(99.995f, 100f, .5f, .01f));
+        }
+
+        /// <summary>
+        /// Every <see cref="Easing"/> curve starts at <c>0</c> and ends at <c>1</c>, except <see cref="Easing.SineWave"/>, which returns to <c>0</c>.
+        /// </summary>
+        [Test]
+        public void Easing_Endpoints()
+        {
+            foreach (var _curve in new System.Func<float, float>[] { Easing.SineIn, Easing.SineOut, Easing.ElasticOut, Easing.BounceOut })
+            {
+                Assert.AreEqual(0f, _curve(0f), 1e-6f);
+                Assert.AreEqual(1f, _curve(1f), 1e-6f);
+            }
+
+            Assert.AreEqual(0f, Easing.SineWave(0f), 1e-6f);
+            Assert.AreEqual(1f, Easing.SineWave(.5f), 1e-6f);
+            Assert.AreEqual(0f, Easing.SineWave(1f), 1e-6f);
+            Assert.Greater(Easing.ElasticOut(1f / 3f), 1.29f);
+            Assert.AreEqual(1f, Easing.BounceOut(.6f), 1e-5f);
+            Assert.AreEqual(.64f, Easing.BounceOut(.4f), 1e-5f);
+        }
+        #endregion
+    }
+}

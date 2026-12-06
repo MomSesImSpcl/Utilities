@@ -188,7 +188,7 @@ namespace MomSesImSpcl.Utilities
             // ReSharper disable once InconsistentNaming
             for (var i = 1; i < this.outcomes.Count; i++)
             {
-                _gcd = Utilities.Math.GreatestCommonDivisor(_gcd, this.outcomes[i].Value);
+                _gcd = MathUtility.GreatestCommonDivisor(_gcd, this.outcomes[i].Value);
             }
 
             return _gcd;
