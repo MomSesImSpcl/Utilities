@@ -42,7 +42,7 @@ namespace MomSesImSpcl.Utilities
         /// </returns>
         public static Vector3[] CalculateFrustumPoints(this Camera _Camera, Vector3 _DistanceFrom, bool _ReturnMidpoints = false, bool _Visualize = false)
         {
-            var _distance = _Camera.transform.position.Distance(_DistanceFrom);
+            var _distance = Vector3.Distance(_Camera.transform.position, _DistanceFrom);
             return _Camera.CalculateFrustumPoints(_distance, _ReturnMidpoints, _Visualize);
         }
         
@@ -63,7 +63,7 @@ namespace MomSesImSpcl.Utilities
         /// <returns>The position of the point at the given index.</returns>
         public static Vector3 CalculateFrustumPoints(this Camera _Camera, int _Index, Vector3 _DistanceFrom, bool _ReturnMidpoints = false, bool _Visualize = false)
         {
-            var _distance = _Camera.transform.position.Distance(_DistanceFrom);
+            var _distance = Vector3.Distance(_Camera.transform.position, _DistanceFrom);
             return _Camera.CalculateFrustumPoints(_Index, _distance, _ReturnMidpoints, _Visualize);
         }
         

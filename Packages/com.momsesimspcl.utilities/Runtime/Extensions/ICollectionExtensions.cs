@@ -34,7 +34,7 @@ namespace MomSesImSpcl.Utilities
                 throw new OverflowException($"{nameof(_Amount).Bold()} must be convertible into a {"uint".Bold()}.");
             }
             
-            foreach (var _ in _amount)
+            for (var _i = 0u; _i < _amount; _i++)
             {
                 _ICollection.Add(_Factory());
             }

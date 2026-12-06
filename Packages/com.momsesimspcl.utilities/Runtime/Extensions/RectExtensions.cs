@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace MomSesImSpcl.Utilities
@@ -10,14 +9,13 @@ namespace MomSesImSpcl.Utilities
     {
         #region Methods
         /// <summary>
-        /// Returns the extends of this <see cref="Rect"/>.
+        /// Returns half the size of this <see cref="Rect"/>, like <see cref="Bounds.extents"/>.
         /// </summary>
-        /// <param name="_Rect">The <see cref="Rect"/> to get the extends of.</param>
-        /// <returns>The extends of this <see cref="Rect"/>.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Vector2 Extends(this Rect _Rect)
+        /// <param name="_Rect">The <see cref="Rect"/> to get the extents of.</param>
+        /// <returns>Half of <see cref="Rect.size"/>.</returns>
+        public static Vector2 Extents(this Rect _Rect)
         {
-            return new Vector2(_Rect.width * .5f, _Rect.height * .5f);
+            return _Rect.size * .5f;
         }
         #endregion
     }

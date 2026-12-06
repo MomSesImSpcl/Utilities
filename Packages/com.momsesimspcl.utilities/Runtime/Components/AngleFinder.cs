@@ -64,8 +64,8 @@ namespace MomSesImSpcl.Utilities
                 var _target = this.camera.ScreenToWorldPoint(_mousePosition);
                 
                 var _direction = _transform.forward;
-                var _radius = _worldOrigin.Distance(_target);
-                this.signedAngle = _worldOrigin.Angle(_target);
+                var _radius = Vector3.Distance(_worldOrigin, _target);
+                this.signedAngle = _worldOrigin.ScreenHeadingTo(_target);
                 this.unsignedAngle = Math.SignedToUnsignedAngle(this.signedAngle);
                 
                 Draw.Angle(_worldOrigin, _direction, _radius, this.signedAngle, .05f);

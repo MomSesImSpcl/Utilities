@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
-using Unity.Mathematics;
 using UnityEngine;
 
 namespace MomSesImSpcl.Utilities
@@ -11,111 +9,162 @@ namespace MomSesImSpcl.Utilities
     /// </summary>
     public static class Vector2Extensions
     {
-        #region
+        #region Methods
         /// <summary>
-        /// Calculates the angle between this <see cref="Vector2"/> and the given target.
+        /// Returns the average of <see cref="Vector2.x"/> and <see cref="Vector2.y"/>.
         /// </summary>
-        /// <param name="_Origin">The <see cref="Transform.position"/> to calculate the angle from.</param>
-        /// <param name="_Target">The <see cref="Transform.position"/> to calculate the angle to.</param>
-        /// <returns>The angle between this <see cref="Vector2"/> and the given target.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static float Angle(this Vector2 _Origin, Vector2 _Target)
-        {
-            var _direction = _Origin.Direction(_Target);
-            var _mouseAngle = math.atan2(-_direction.y, _direction.x) * math.TODEGREES;
-
-            return _mouseAngle;
-        }
-        
-        /// <summary>
-        /// Returns the average value of all three axes of this <see cref="Vector2"/>.
-        /// </summary>
-        /// <param name="_Vector2">The <see cref="Vector2"/> to get the axis average from.</param>
-        /// <returns>The average value of all three axes of this <see cref="Vector2"/>.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        /// <param name="_Vector2">The <see cref="Vector2"/> to average.</param>
+        /// <returns>The average of both components of <paramref name="_Vector2"/>.</returns>
         public static float Average(this Vector2 _Vector2)
         {
-            return (_Vector2.x + _Vector2.y) / 2f;
-        }
-        
-        /// <summary>
-        /// Clamps this <see cref="Vector2"/> between the given min and max value.
-        /// </summary>
-        /// <param name="_Vector2">The <see cref="Vector2"/> to clamp.</param>
-        /// <param name="_ClampMin">The minimum value this <see cref="Vector2"/> can have.</param>
-        /// <param name="_ClampMax">The maximum value this <see cref="Vector2"/> can have.</param>
-        /// <returns>This <see cref="Vector2"/> clamped between the given min and max value.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Vector2 Clamp(this Vector2 _Vector2, float _ClampMin, float _ClampMax)
-        {
-            var _x = _Vector2.x.Clamp(_ClampMin, _ClampMax);
-            var _y = _Vector2.y.Clamp(_ClampMin, _ClampMax);
-            
-            return new Vector2(_x, _y);
-        }
-        
-        /// <summary>
-        /// Clamps this <see cref="Vector2"/> between the given min and max values.
-        /// </summary>
-        /// <param name="_Vector2">The <see cref="Vector2"/> to clamp.</param>
-        /// <param name="_XMin">The minimum value on the <see cref="Vector2.x"/> axis.</param>
-        /// <param name="_XMax">The maximum value on the <see cref="Vector2.x"/> axis.</param>
-        /// <param name="_YMin">The minimum value on the <see cref="Vector2.y"/> axis.</param>
-        /// <param name="_YMax">The maximum value on the <see cref="Vector2.y"/> axis.</param>
-        /// <returns>This <see cref="Vector2"/> clamped between the given min and max values.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Vector2 Clamp(this Vector2 _Vector2, float _XMin, float _XMax, float _YMin, float _YMax)
-        {
-            var _x = _Vector2.x.Clamp(_XMin, _XMax);
-            var _y = _Vector2.y.Clamp(_YMin, _YMax);
-            
-            return new Vector2(_x, _y);
+            return (_Vector2.x + _Vector2.y) * .5f;
         }
 
         /// <summary>
-        /// Computes the diagonal lenght of this <see cref="Vector2"/>.
+        /// Clamps both components of this <see cref="Vector2"/> between the same bounds.
         /// </summary>
-        /// <param name="_Vector2">The <see cref="Vector2"/> to compute the diagonal lenght for.</param>
-        /// <returns>The diagonal length of this <see cref="Vector2"/>.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static float Diagonal(this Vector2 _Vector2)
+        /// <param name="_Vector2">The <see cref="Vector2"/> to clamp.</param>
+        /// <param name="_Min">The lower bound for both components.</param>
+        /// <param name="_Max">The upper bound for both components.</param>
+        /// <returns><paramref name="_Vector2"/> with each component clamped between <paramref name="_Min"/> and <paramref name="_Max"/>.</returns>
+        public static Vector2 Clamp(this Vector2 _Vector2, float _Min, float _Max)
         {
-            return math.sqrt(_Vector2.x * _Vector2.x + _Vector2.y * _Vector2.y);
+            return new Vector2(Mathf.Clamp(_Vector2.x, _Min, _Max), Mathf.Clamp(_Vector2.y, _Min, _Max));
         }
-        
+
         /// <summary>
-        /// Computes the direction vector from this <see cref="Vector2"/> to the given <see cref="Vector2"/>.
+        /// Clamps each component of this <see cref="Vector2"/> between the matching components of <paramref name="_Min"/> and <paramref name="_Max"/>.
         /// </summary>
-        /// <param name="_From">Origin <see cref="Transform.position"/>.</param>
-        /// <param name="_To">Target <see cref="Transform.position"/>.</param>
-        /// <returns>The direction vector from this <see cref="Vector2"/> to the given <see cref="Vector2"/>.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Vector2 Direction(this Vector2 _From, Vector2 _To)
+        /// <param name="_Vector2">The <see cref="Vector2"/> to clamp.</param>
+        /// <param name="_Min">The lower bound per component.</param>
+        /// <param name="_Max">The upper bound per component.</param>
+        /// <returns><paramref name="_Vector2"/> with each component clamped.</returns>
+        public static Vector2 Clamp(this Vector2 _Vector2, Vector2 _Min, Vector2 _Max)
         {
-            return _To - _From;
+            return Vector2.Max(_Min, Vector2.Min(_Vector2, _Max));
         }
-        
+
         /// <summary>
-        /// Calculates the distance from this <see cref="Vector2"/> to the given <see cref="Vector2"/>.
+        /// Returns the largest <see cref="Vector2.x"/> and the largest <see cref="Vector2.y"/> of all elements. <br/>
+        /// <i>The components can come from different elements.</i> <br/>
+        /// <b>Boxes the enumerator of struct collections such as <see cref="List{T}"/>; use the <see cref="ReadOnlySpan{T}"/> overload on hot paths.</b>
         /// </summary>
-        /// <param name="_From">From where to calculate the distance.</param>
-        /// <param name="_To">To where to calculate the distance.</param>
-        /// <returns>The distance between the two <see cref="Vector2"/>s.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static float Distance(this Vector2 _From, Vector2 _To)
+        /// <param name="_Vectors">The <see cref="Vector2"/>s to compare.</param>
+        /// <returns>A <see cref="Vector2"/> made of the largest component on each axis.</returns>
+        /// <exception cref="InvalidOperationException">When <paramref name="_Vectors"/> is empty.</exception>
+        public static Vector2 ComponentMax(this IEnumerable<Vector2> _Vectors)
         {
-            return math.distance(_From, _To);
+            using var _enumerator = _Vectors.GetEnumerator();
+            var _max = FirstOrThrow(_enumerator);
+
+            while (_enumerator.MoveNext())
+            {
+                _max = Vector2.Max(_max, _enumerator.Current);
+            }
+
+            return _max;
         }
-        
+
         /// <summary>
-        /// Divides <c>_Vector2</c> by <c>_Value</c> on the given <c>_Axis</c>.
+        /// Returns the largest <see cref="Vector2.x"/> and the largest <see cref="Vector2.y"/> of all elements, without allocating. <br/>
+        /// <i>The components can come from different elements.</i>
         /// </summary>
-        /// <param name="_Vector2">The <see cref="Vector2"/> to divide the value for.</param>
-        /// <param name="_Axis">The axis on which to divide the value.</param>
-        /// <param name="_Value">The value to divide from <c>_Vector2</c>.</param>
-        /// <returns>This <c>_Vector2</c> with the divided value/s.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">When <c>_Axis</c> is any other value than: <see cref="Axis.X"/>, <see cref="Axis.Y"/> or <see cref="Axis.XY"/>.</exception>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        /// <param name="_Vectors">The <see cref="Vector2"/>s to compare.</param>
+        /// <returns>A <see cref="Vector2"/> made of the largest component on each axis.</returns>
+        /// <exception cref="InvalidOperationException">When <paramref name="_Vectors"/> is empty.</exception>
+        public static Vector2 ComponentMax(this ReadOnlySpan<Vector2> _Vectors)
+        {
+            var _max = FirstOrThrow(_Vectors);
+
+            for (var i = 1; i < _Vectors.Length; i++)
+            {
+                _max = Vector2.Max(_max, _Vectors[i]);
+            }
+
+            return _max;
+        }
+
+        /// <summary>
+        /// Returns the smallest <see cref="Vector2.x"/> and the smallest <see cref="Vector2.y"/> of all elements. <br/>
+        /// <i>The components can come from different elements.</i> <br/>
+        /// <b>Boxes the enumerator of struct collections such as <see cref="List{T}"/>; use the <see cref="ReadOnlySpan{T}"/> overload on hot paths.</b>
+        /// </summary>
+        /// <param name="_Vectors">The <see cref="Vector2"/>s to compare.</param>
+        /// <returns>A <see cref="Vector2"/> made of the smallest component on each axis.</returns>
+        /// <exception cref="InvalidOperationException">When <paramref name="_Vectors"/> is empty.</exception>
+        public static Vector2 ComponentMin(this IEnumerable<Vector2> _Vectors)
+        {
+            using var _enumerator = _Vectors.GetEnumerator();
+            var _min = FirstOrThrow(_enumerator);
+
+            while (_enumerator.MoveNext())
+            {
+                _min = Vector2.Min(_min, _enumerator.Current);
+            }
+
+            return _min;
+        }
+
+        /// <summary>
+        /// Returns the smallest <see cref="Vector2.x"/> and the smallest <see cref="Vector2.y"/> of all elements, without allocating. <br/>
+        /// <i>The components can come from different elements.</i>
+        /// </summary>
+        /// <param name="_Vectors">The <see cref="Vector2"/>s to compare.</param>
+        /// <returns>A <see cref="Vector2"/> made of the smallest component on each axis.</returns>
+        /// <exception cref="InvalidOperationException">When <paramref name="_Vectors"/> is empty.</exception>
+        public static Vector2 ComponentMin(this ReadOnlySpan<Vector2> _Vectors)
+        {
+            var _min = FirstOrThrow(_Vectors);
+
+            for (var i = 1; i < _Vectors.Length; i++)
+            {
+                _min = Vector2.Min(_min, _Vectors[i]);
+            }
+
+            return _min;
+        }
+
+        /// <summary>
+        /// Moves <paramref name="_Enumerator"/> to its first element and returns it.
+        /// </summary>
+        /// <param name="_Enumerator">The enumerator to read from.</param>
+        /// <returns>The first element of <paramref name="_Enumerator"/>.</returns>
+        /// <exception cref="InvalidOperationException">When <paramref name="_Enumerator"/> has no elements.</exception>
+        private static Vector2 FirstOrThrow(IEnumerator<Vector2> _Enumerator)
+        {
+            return _Enumerator.MoveNext() ? _Enumerator.Current : throw new InvalidOperationException("The sequence contains no elements.");
+        }
+
+        /// <summary>
+        /// Returns the first element of <paramref name="_Vectors"/>.
+        /// </summary>
+        /// <param name="_Vectors">The span to read from.</param>
+        /// <returns>The first element of <paramref name="_Vectors"/>.</returns>
+        /// <exception cref="InvalidOperationException">When <paramref name="_Vectors"/> is empty.</exception>
+        private static Vector2 FirstOrThrow(ReadOnlySpan<Vector2> _Vectors)
+        {
+            return _Vectors.Length > 0 ? _Vectors[0] : throw new InvalidOperationException("The span contains no elements.");
+        }
+
+        /// <summary>
+        /// Divides this <see cref="Vector2"/> component-wise by <paramref name="_Divisor"/>.
+        /// </summary>
+        /// <param name="_Vector2">The dividend.</param>
+        /// <param name="_Divisor">The divisor per component.</param>
+        /// <returns>(<paramref name="_Vector2"/>.x / <paramref name="_Divisor"/>.x, <paramref name="_Vector2"/>.y / <paramref name="_Divisor"/>.y).</returns>
+        public static Vector2 Divide(this Vector2 _Vector2, Vector2 _Divisor)
+        {
+            return new Vector2(_Vector2.x / _Divisor.x, _Vector2.y / _Divisor.y);
+        }
+
+        /// <summary>
+        /// Divides the components on <paramref name="_Axis"/> by <paramref name="_Value"/>.
+        /// </summary>
+        /// <param name="_Vector2">The <see cref="Vector2"/> to change.</param>
+        /// <param name="_Axis"><see cref="Axis.X"/>, <see cref="Axis.Y"/> or <see cref="Axis.XY"/>.</param>
+        /// <param name="_Value">The divisor.</param>
+        /// <returns><paramref name="_Vector2"/> with the components on <paramref name="_Axis"/> divided.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">When <paramref name="_Axis"/> contains <see cref="Axis.Z"/>.</exception>
         public static Vector2 Divide(this Vector2 _Vector2, Axis _Axis, float _Value) => _Axis switch
         {
             Axis.X => new Vector2(_Vector2.x / _Value, _Vector2.y),
@@ -125,162 +174,110 @@ namespace MomSesImSpcl.Utilities
         };
 
         /// <summary>
-        /// Divides the components of a Vector2 by a specified values.
+        /// Returns only the components on <paramref name="_Axis"/>; the others are <c>0</c>.
         /// </summary>
-        /// <param name="_Vector2">The <see cref="Vector2"/> to be divided from.</param>
-        /// <param name="_Values">The values to divide from the component(s).</param>
-        /// <returns>A new <see cref="Vector2"/> with the divided values.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Vector2 Divide(this Vector2 _Vector2, Vector2 _Values)
+        /// <param name="_Vector2">The <see cref="Vector2"/> to read.</param>
+        /// <param name="_Axis"><see cref="Axis.X"/>, <see cref="Axis.Y"/> or <see cref="Axis.XY"/>.</param>
+        /// <returns>A <see cref="Vector2"/> with the components on <paramref name="_Axis"/> and <c>0</c> elsewhere.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">When <paramref name="_Axis"/> contains <see cref="Axis.Z"/>.</exception>
+        public static Vector2 Get(this Vector2 _Vector2, Axis _Axis) => _Axis switch
         {
-            return new Vector2(_Vector2.x / _Values.x, _Vector2.y / _Values.y);
-        }
-        
-        /// <summary>
-        /// Gets a new <see cref="Vector2"/> with the values of this <see cref="Vector2"/> for the given <see cref="Axis"/>. <br/>
-        /// <i>ALl other <see cref="Axis"/> values will be <c>0</c>.</i>
-        /// </summary>
-        /// <param name="_Vector3">The <see cref="Vector2"/> to get the value from.</param>
-        /// <param name="_Axis">The <see cref="Axis"/> from which to get the value.</param>
-        /// <returns>The values for the given <see cref="Axis"/> of this <see cref="Vector2"/>.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">When the given <see cref="Axis"/> is not handled by this method.</exception>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Vector2 Get(this Vector2 _Vector3, Axis _Axis) => _Axis switch
-        {
-            Axis.X => new Vector2(_Vector3.x, 0),
-            Axis.Y => new Vector2(0, _Vector3.y),
-            Axis.XY => new Vector2(_Vector3.x, _Vector3.y),
+            Axis.X => new Vector2(_Vector2.x, 0),
+            Axis.Y => new Vector2(0, _Vector2.y),
+            Axis.XY => _Vector2,
             _ => throw new ArgumentOutOfRangeException(nameof(_Axis), _Axis, null)
         };
-        
+
         /// <summary>
-        /// Calculates the 2D <see cref="Transform.rotation"/> needed to look at a target <see cref="Transform.position"/>.
+        /// Returns a Z rotation that turns a sprite at <paramref name="_Source"/> to face <paramref name="_Target"/>.
         /// </summary>
-        /// <param name="_Source">Current <see cref="Transform.position"/>.</param>
-        /// <param name="_Target">Target <see cref="Transform.position"/> to look at.</param>
-        /// <param name="_OffsetDegrees">Additional angular offset (e.g., -90 if sprite faces up).</param>
-        /// <param name="_DefaultRotation"><see cref="Transform.rotation"/> to return if <see cref="Transform.position"/>s are identical.</param>
-        /// <returns>The <see cref="Transform.rotation"/> that is needed to look at the given <c>_Target</c>.</returns>
+        /// <param name="_Source">The position of the object to rotate.</param>
+        /// <param name="_Target">The position to face.</param>
+        /// <param name="_OffsetDegrees">
+        /// Added to the angle. <br/>
+        /// <i>The default <c>-90</c> is for a sprite that faces +Y; use <c>0</c> for one that faces +X.</i>
+        /// </param>
+        /// <param name="_DefaultRotation">Returned when both positions are the same. <c>null</c> returns <see cref="Quaternion.identity"/>.</param>
+        /// <returns>A rotation around Z that faces <paramref name="_Target"/>.</returns>
         public static Quaternion Get2DLookAtRotation(this Vector2 _Source, Vector2 _Target, float _OffsetDegrees = -90f, Quaternion? _DefaultRotation = null)
         {
             var _direction = _Target - _Source;
-            
-            if (_direction.sqrMagnitude < math.EPSILON)
+
+            if (_direction.sqrMagnitude < Mathf.Epsilon)
             {
                 return _DefaultRotation ?? Quaternion.identity;
             }
 
             var _angle = Mathf.Atan2(_direction.y, _direction.x) * Mathf.Rad2Deg;
-            
+
             return Quaternion.Euler(0f, 0f, _angle + _OffsetDegrees);
         }
 
         /// <summary>
-        /// Returns a <see cref="Vector2"/> that consists of the biggest values from every <see cref="Vector2"/> in the given  <see cref="IEnumerable{T}"/>.
+        /// Returns the point on a circle around this <see cref="Vector2"/>.
         /// </summary>
-        /// <param name="_IEnumerable">The <see cref="IEnumerable{T}"/> to get the values from.</param>
-        /// <returns>A <see cref="Vector2"/> that consists of the biggest values from every <see cref="Vector2"/> in the given  <see cref="IEnumerable{T}"/>.</returns>
-        public static Vector2 GetBiggest(this IEnumerable<Vector2> _IEnumerable)
+        /// <param name="_Center">The center of the circle.</param>
+        /// <param name="_Radius">The radius of the circle.</param>
+        /// <param name="_AngleDegrees">The angle in degrees, counter-clockwise from +X.</param>
+        /// <returns>The point at <paramref name="_AngleDegrees"/> on the circle.</returns>
+        public static Vector2 GetPointAround(this Vector2 _Center, float _Radius, float _AngleDegrees)
         {
-            var _x = 0f;
-            var _y = 0f;
-            
-            foreach (var _vector2 in _IEnumerable)
-            {
-                _x = Mathf.Max(_x, _vector2.x);
-                _y = Mathf.Max(_y, _vector2.y);
-            }
-
-            return new Vector2(_x, _y);
-        }
-        
-        /// <summary>
-        /// Gets a points on the circumference of a circle around the <see cref="Transform.position"/> of this <see cref="Vector2"/>.
-        /// </summary>
-        /// <param name="_Center">The center of the circle to get the point around.</param>
-        /// <param name="_Direction">The direction around which the point will be calculated.</param>
-        /// <param name="_Radius">Distance from the center to the target point.</param>
-        /// <param name="_Angle">
-        /// The angle at which to get the point. <br/>
-        /// <i><c>0</c> will be to the right of the center <see cref="Transform.position"/>.</i> <br/>
-        /// <i>Positive values will be added anti-clockwise, negative will be added clockwise.</i>
-        /// </param>
-        /// <param name="_Visualize">If set to <c>true</c>, the point will be visualized.</param>
-        /// <returns>A points on the circumference of a circle around the <see cref="Transform.position"/> of this <see cref="Vector2"/>.</returns>
-        public static Vector2 GetPointAround(this Vector2 _Center, Vector3 _Direction, float _Radius, float _Angle, bool _Visualize = false)
-        {
-            if (_Direction == Vector3.zero)
-            {
-                Debug.LogError("The direction can't be zero.");
-                return _Center;
-            }
-            
-            var _normal = math.normalize(_Direction);
-            math.orthonormal_basis(_normal, out var _tangent, out var _bitangent);
-            var _radians = _Angle * math.PI / 180f;
-            Vector3 _offset = _Radius * (Mathf.Cos(_radians) * _tangent + Mathf.Sin(_radians) * _bitangent);
-            
-#if UNITY_EDITOR
-            if (_Visualize)
-            {
-                Draw.Angle(_Center, _Direction, _Radius, _Angle);
-            }
-#endif
-            return _Center + (Vector2)_offset;
+            var _radians = _AngleDegrees * Mathf.Deg2Rad;
+            return _Center + _Radius * new Vector2(Mathf.Cos(_radians), Mathf.Sin(_radians));
         }
 
         /// <summary>
-        /// Returns a <see cref="Vector2"/> that consists of the smallest values from every <see cref="Vector2"/> in the given  <see cref="IEnumerable{T}"/>.
+        /// Checks whether at least one component of this <see cref="Vector2"/> is greater than the same component of <paramref name="_Other"/>.
         /// </summary>
-        /// <param name="_IEnumerable">The <see cref="IEnumerable{T}"/> to get the values from.</param>
-        /// <returns>A <see cref="Vector2"/> that consists of the smallest values from every <see cref="Vector2"/> in the given  <see cref="IEnumerable{T}"/>.</returns>
-        public static Vector2 GetSmallest(this IEnumerable<Vector2> _IEnumerable)
-        {
-            var _x = 0f;
-            var _y = 0f;
-            
-            foreach (var _vector2 in _IEnumerable)
-            {
-                _x = Mathf.Min(_x, _vector2.x);
-                _y = Mathf.Min(_y, _vector2.y);
-            }
-
-            return new Vector2(_x, _y);
-        }
-        
-        /// <summary>
-        /// Checks if any value of this <see cref="Vector2"/> is greater than the given <see cref="Vector2"/>.
-        /// </summary>
-        /// <param name="_Vector2">This <see cref="Vector2"/>.</param>
-        /// <param name="_Other">The <see cref="Vector2"/> to compare to.</param>
-        /// <returns><c>true</c> if this <see cref="Vector2"/> is greater, otherwise <c>false</c>.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool Greater(this Vector2 _Vector2, Vector2 _Other)
+        /// <param name="_Vector2">The <see cref="Vector2"/> to compare.</param>
+        /// <param name="_Other">The <see cref="Vector2"/> to compare against.</param>
+        /// <returns>True if <c>x</c> or <c>y</c> is greater, false otherwise.</returns>
+        public static bool AnyGreaterThan(this Vector2 _Vector2, Vector2 _Other)
         {
             return _Vector2.x > _Other.x || _Vector2.y > _Other.y;
         }
-        
+
         /// <summary>
-        /// Calculates the midpoint (average) of two <see cref="Vector2"/>s.
+        /// Checks whether at least one component of this <see cref="Vector2"/> is less than the same component of <paramref name="_Other"/>.
         /// </summary>
-        /// <param name="_First">First <see cref="Vector2"/>.</param>
-        /// <param name="_Second">Second <see cref="Vector2"/>.</param>
-        /// <returns>The midpoint (average) of two <see cref="Vector2"/>s.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Vector2 MidPoint(this Vector2 _First, Vector2 _Second)
+        /// <param name="_Vector2">The <see cref="Vector2"/> to compare.</param>
+        /// <param name="_Other">The <see cref="Vector2"/> to compare against.</param>
+        /// <returns>True if <c>x</c> or <c>y</c> is less, false otherwise.</returns>
+        public static bool AnyLessThan(this Vector2 _Vector2, Vector2 _Other)
         {
-            return (_First + _Second) * .5f;
+            return _Vector2.x < _Other.x || _Vector2.y < _Other.y;
         }
-        
+
         /// <summary>
-        /// Subtracts a value from <c>_Vector2</c> on the given <c>_Axis</c>.
+        /// Returns the point halfway between this <see cref="Vector2"/> and <paramref name="_Other"/>.
         /// </summary>
-        /// <param name="_Vector2">The <see cref="Vector2"/> to subtract the value from.</param>
-        /// <param name="_Axis">The axis on which to subtract the value.</param>
-        /// <param name="_Value">The value to subtract from <c>_Vector2</c>.</param>
-        /// <returns>This <c>_Vector2</c> with the subtracted value/s.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">When <c>_Axis</c> is any other value than: <see cref="Axis.X"/>, <see cref="Axis.Y"/> or <see cref="Axis.XY"/>.</exception>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        /// <param name="_Vector2">The first point.</param>
+        /// <param name="_Other">The second point.</param>
+        /// <returns>The midpoint of both points.</returns>
+        public static Vector2 MidPoint(this Vector2 _Vector2, Vector2 _Other)
+        {
+            return (_Vector2 + _Other) * .5f;
+        }
+
+        /// <summary>
+        /// Subtracts <paramref name="_Value"/> from both components.
+        /// </summary>
+        /// <param name="_Vector2">The <see cref="Vector2"/> to change.</param>
+        /// <param name="_Value">The value to subtract.</param>
+        /// <returns><paramref name="_Vector2"/> with <paramref name="_Value"/> subtracted from <c>x</c> and <c>y</c>.</returns>
+        public static Vector2 Minus(this Vector2 _Vector2, float _Value)
+        {
+            return new Vector2(_Vector2.x - _Value, _Vector2.y - _Value);
+        }
+
+        /// <summary>
+        /// Subtracts <paramref name="_Value"/> from the components on <paramref name="_Axis"/>.
+        /// </summary>
+        /// <param name="_Vector2">The <see cref="Vector2"/> to change.</param>
+        /// <param name="_Axis"><see cref="Axis.X"/>, <see cref="Axis.Y"/> or <see cref="Axis.XY"/>.</param>
+        /// <param name="_Value">The value to subtract.</param>
+        /// <returns><paramref name="_Vector2"/> with <paramref name="_Value"/> subtracted on <paramref name="_Axis"/>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">When <paramref name="_Axis"/> contains <see cref="Axis.Z"/>.</exception>
         public static Vector2 Minus(this Vector2 _Vector2, Axis _Axis, float _Value) => _Axis switch
         {
             Axis.X => new Vector2(_Vector2.x - _Value, _Vector2.y),
@@ -290,26 +287,13 @@ namespace MomSesImSpcl.Utilities
         };
 
         /// <summary>
-        /// Subtracts the components of a Vector2 by a specified value.
+        /// Multiplies the components on <paramref name="_Axis"/> by <paramref name="_Value"/>.
         /// </summary>
-        /// <param name="_Vector2">The <see cref="Vector2"/> to be subtracted from.</param>
-        /// <param name="_Value">The value to subtract from the component(s).</param>
-        /// <returns>A new <see cref="Vector2"/> with the subtracted value.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Vector2 Minus(this Vector2 _Vector2, float _Value)
-        {
-            return new Vector2(_Vector2.x - _Value, _Vector2.y - _Value);
-        }
-        
-        /// <summary>
-        /// Multiplies <c>_Vector2</c> by <c>_Value</c> on the given <c>_Axis</c>.
-        /// </summary>
-        /// <param name="_Vector2">The <see cref="Vector2"/> to multiply the value for.</param>
-        /// <param name="_Axis">The axis on which to multiply the value.</param>
-        /// <param name="_Value">The value to multiply with <c>_Vector2</c>.</param>
-        /// <returns>This <c>_Vector2</c> with the multiplied value/s.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">When <c>_Axis</c> is any other value than: <see cref="Axis.X"/>, <see cref="Axis.Y"/> or <see cref="Axis.XY"/>.</exception>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        /// <param name="_Vector2">The <see cref="Vector2"/> to change.</param>
+        /// <param name="_Axis"><see cref="Axis.X"/>, <see cref="Axis.Y"/> or <see cref="Axis.XY"/>.</param>
+        /// <param name="_Value">The factor.</param>
+        /// <returns><paramref name="_Vector2"/> with the components on <paramref name="_Axis"/> multiplied.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">When <paramref name="_Axis"/> contains <see cref="Axis.Z"/>.</exception>
         public static Vector2 Multiply(this Vector2 _Vector2, Axis _Axis, float _Value) => _Axis switch
         {
             Axis.X => new Vector2(_Vector2.x * _Value, _Vector2.y),
@@ -319,121 +303,86 @@ namespace MomSesImSpcl.Utilities
         };
 
         /// <summary>
-        /// Multiplies the components of a Vector2 by a specified values.
+        /// Returns the vector from this point to <paramref name="_Target"/>. <br/>
+        /// <i>Not normalized: its length is the distance between both points.</i>
         /// </summary>
-        /// <param name="_Vector2">The Vector2 to be multiplied.</param>
-        /// <param name="_Values">The value by which to multiply the component(s).</param>
-        /// <returns>A new Vector2 with the multiplied values.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Vector2 Multiply(this Vector2 _Vector2, Vector2 _Values)
+        /// <param name="_Origin">The start point.</param>
+        /// <param name="_Target">The end point.</param>
+        /// <returns><paramref name="_Target"/> - <paramref name="_Origin"/>.</returns>
+        public static Vector2 OffsetTo(this Vector2 _Origin, Vector2 _Target)
         {
-            return new Vector2(_Vector2.x * _Values.x, _Vector2.y * _Values.y);
+            return _Target - _Origin;
         }
-        
-        /// <summary>
-        /// Performs a mathematical <see cref="Utilities.Operation"/> on the given <see cref="Axis"/> of this <see cref="Vector3"/>.
-        /// </summary>
-        /// <param name="_Vector2">The <see cref="Vector2"/> to modify.</param>
-        /// <param name="_Operation">The mathematical operation to apply.</param>
-        /// <param name="_Axis">The <see cref="Axis"/> on which to apply the <see cref="Utilities.Operation"/>.</param>
-        /// <param name="_Value">The value to use for the <see cref="Utilities.Operation"/>.</param>
-        /// <returns>A new <see cref="Vector2"/> computed with the specified <see cref="Utilities.Operation"/> applied to the given <see cref="Axis"/>.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">Thrown if the specified <see cref="Utilities.Operation"/> is not valid.</exception>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Vector2 Operation(this Vector2 _Vector2, Operation _Operation, Axis _Axis, float _Value)
-        {
-            return _Operation switch
-            {
-                Utilities.Operation.Add => _Vector2.Plus(_Axis, _Value),
-                Utilities.Operation.Subtract => _Vector2.Minus(_Axis, _Value),
-                Utilities.Operation.Multiply => _Vector2.Multiply(_Axis, _Value),
-                Utilities.Operation.Divide => _Vector2.Divide(_Axis, _Value),
-                _ => throw new ArgumentOutOfRangeException(nameof(_Operation), _Operation, null)
-            };
-        }
-        
-        /// <summary>
-        /// Performs a mathematical <see cref="Utilities.Operation"/> with the given <c>_Values</c>.
-        /// </summary>
-        /// <param name="_Vector2">The <see cref="Vector2"/> to modify.</param>
-        /// <param name="_Operation">The mathematical operation to apply.</param>
-        /// <param name="_Values">
-        /// The values to use for the <see cref="Utilities.Operation"/>. <br/>
-        /// <i>For <see cref="Utilities.Operation"/> <see cref="Utilities.Operation.Add"/> and <see cref="Utilities.Operation.Subtract"/> set the values inside the <see cref="Vector2"/> you don't want to change to <c>0</c>.</i> <br/>
-        /// <i>For <see cref="Utilities.Operation"/> <see cref="Utilities.Operation.Multiply"/> and <see cref="Utilities.Operation.Divide"/> set the values inside the <see cref="Vector2"/> you don't want to change to <c>1</c>.</i>
-        /// </param>
-        /// <returns>A new <see cref="Vector2"/> computed with the specified <see cref="Utilities.Operation"/>.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">Thrown if the specified <see cref="Utilities.Operation"/> is not valid.</exception>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Vector2 Operation(this Vector2 _Vector2, Operation _Operation, Vector2 _Values)
-        {
-            return _Operation switch
-            {
-                Utilities.Operation.Add => _Vector2 + _Values,
-                Utilities.Operation.Subtract => _Vector2 - _Values,
-                Utilities.Operation.Multiply => new Vector2(_Vector2.x * _Values.x, _Vector2.y * _Values.y),
-                Utilities.Operation.Divide => new Vector2(_Vector2.x / _Values.x, _Vector2.y / _Values.y),
-                _ => throw new ArgumentOutOfRangeException(nameof(_Operation), _Operation, null)
-            };
-        }
-        
-        /// <summary>
-        /// Oscillates around this <see cref="Vector2"/>.
-        /// </summary>
-        /// <param name="_Vector2">The <see cref="Vector2"/> to oscillate around.</param>
-        /// <param name="_OscillationSpeed">Controls the speed of the oscillation.</param>
-        /// <param name="_XAmplitude">Controls how far the <see cref="Vector2.x"/> value can move from its original value.</param>
-        /// <param name="_YAmplitude">Controls how far the <see cref="Vector2.y"/> value can move from its original value.</param>
-        /// <param name="_InvertDirection">Inverts the direction of the oscillation if <c>true</c>.</param>
-        /// <param name="_NoiseMultiplier">Higher values increase the randomness, but also the speed.</param>
-        /// <param name="_XFrequency">Controls the oscillation speed on the <see cref="Vector2.x"/>-axis.</param>
-        /// <param name="_YFrequency">Controls the oscillation speed on the <see cref="Vector2.y"/>-axis.</param>
-        /// <returns>This <see cref="Vector2"/> with the applied oscillation.</returns>
-        public static Vector2 Oscillate(this Vector2 _Vector2, float _OscillationSpeed, float _XAmplitude, float _YAmplitude, bool _InvertDirection = false, float _NoiseMultiplier = .5f, float _XFrequency = 1.3f, float _YFrequency = 1.7f)
-        {
-            return _Vector2.Oscillate(0, _OscillationSpeed, _XAmplitude, _YAmplitude, _InvertDirection, _NoiseMultiplier, _XFrequency, _YFrequency);
-        }
-        
-        /// <summary>
-        /// Oscillates around this <see cref="Vector2"/>.
-        /// </summary>
-        /// <param name="_Vector2">The <see cref="Vector2"/> to oscillate around.</param>
-        /// <param name="_StartTime">
-        /// When the oscillation is stopped and started frequently, the start can look janky if <see cref="Time.realtimeSinceStartup"/> has a high value. <br/>
-        /// In this case cache the timestamp when this method is first started again and pass it in.
-        /// </param>
-        /// <param name="_OscillationSpeed">Controls the speed of the oscillation.</param>
-        /// <param name="_XAmplitude">Controls how far the <see cref="Vector2.x"/> value can move from its original value.</param>
-        /// <param name="_YAmplitude">Controls how far the <see cref="Vector2.y"/> value can move from its original value.</param>
-        /// <param name="_InvertDirection">Inverts the direction of the oscillation if <c>true</c>.</param>
-        /// <param name="_NoiseMultiplier">Higher values increase the randomness, but also the speed.</param>
-        /// <param name="_XFrequency">Controls the oscillation speed on the <see cref="Vector2.x"/>-axis.</param>
-        /// <param name="_YFrequency">Controls the oscillation speed on the <see cref="Vector2.y"/>-axis.</param>
-        /// <returns>This <see cref="Vector2"/> with the applied oscillation.</returns>
-        public static Vector2 Oscillate(this Vector2 _Vector2, float _StartTime, float _OscillationSpeed, float _XAmplitude, float _YAmplitude, bool _InvertDirection = false, float _NoiseMultiplier = .5f, float _XFrequency = 1.3f, float _YFrequency = 1.7f)
-        {
-            var _time = (Time.realtimeSinceStartup - _StartTime) * _OscillationSpeed;
-            var _sinX = Mathf.Sin(_time * _XFrequency);
-            var _sinY = Mathf.Sin(_time * _YFrequency);
-            var _noise = _time * _NoiseMultiplier;
-            var _noiseX = Mathf.PerlinNoise(_noise, 0f) * 2 - 1;
-            var _noiseY = Mathf.PerlinNoise(0f, _noise) * 2 - 1;
-            var _direction = (!_InvertDirection).AsSignedInt();
-            var _x = _Vector2.x + (_sinX + _noiseX) * (_XAmplitude * .5f) * _direction;
-            var _y = _Vector2.y + (_sinY + _noiseY) * (_YAmplitude * .5f) * _direction;
 
-            return new Vector2(_x, _y);
-        }
-        
         /// <summary>
-        /// Adds <c>_Value</c> to <c>_Vector2</c> on the given <c>_Axis</c>.
+        /// Applies <paramref name="_Operation"/> with <paramref name="_Value"/> to the components on <paramref name="_Axis"/>. <br/>
+        /// <i>For operations chosen in the inspector.</i>
         /// </summary>
-        /// <param name="_Vector2">The <see cref="Vector2"/> to add the value to.</param>
-        /// <param name="_Axis">The axis on which to add the value.</param>
-        /// <param name="_Value">The value to add to <c>_Vector2</c>.</param>
-        /// <returns>This <c>_Vector2</c> with the added value/s.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">When <c>_Axis</c> is any other value than: <see cref="Axis.X"/>, <see cref="Axis.Y"/> or <see cref="Axis.XY"/>.</exception>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        /// <param name="_Vector2">The <see cref="Vector2"/> to change.</param>
+        /// <param name="_Operation">The <see cref="Utilities.Operation"/> to apply.</param>
+        /// <param name="_Axis"><see cref="Axis.X"/>, <see cref="Axis.Y"/> or <see cref="Axis.XY"/>.</param>
+        /// <param name="_Value">The operand.</param>
+        /// <returns><paramref name="_Vector2"/> with the operation applied on <paramref name="_Axis"/>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">When <paramref name="_Operation"/> is not defined, or <paramref name="_Axis"/> contains <see cref="Axis.Z"/>.</exception>
+        public static Vector2 Operation(this Vector2 _Vector2, Operation _Operation, Axis _Axis, float _Value) => _Operation switch
+        {
+            Utilities.Operation.Add => _Vector2.Plus(_Axis, _Value),
+            Utilities.Operation.Subtract => _Vector2.Minus(_Axis, _Value),
+            Utilities.Operation.Multiply => _Vector2.Multiply(_Axis, _Value),
+            Utilities.Operation.Divide => _Vector2.Divide(_Axis, _Value),
+            _ => throw new ArgumentOutOfRangeException(nameof(_Operation), _Operation, null)
+        };
+
+        /// <summary>
+        /// Applies <paramref name="_Operation"/> component-wise with <paramref name="_Values"/>. <br/>
+        /// <i>For operations chosen in the inspector.</i>
+        /// </summary>
+        /// <param name="_Vector2">The left operand.</param>
+        /// <param name="_Operation">The <see cref="Utilities.Operation"/> to apply.</param>
+        /// <param name="_Values">The right operand per component.</param>
+        /// <returns>The component-wise result.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">When <paramref name="_Operation"/> is not defined.</exception>
+        public static Vector2 Operation(this Vector2 _Vector2, Operation _Operation, Vector2 _Values) => _Operation switch
+        {
+            Utilities.Operation.Add => _Vector2 + _Values,
+            Utilities.Operation.Subtract => _Vector2 - _Values,
+            Utilities.Operation.Multiply => Vector2.Scale(_Vector2, _Values),
+            Utilities.Operation.Divide => _Vector2.Divide(_Values),
+            _ => throw new ArgumentOutOfRangeException(nameof(_Operation), _Operation, null)
+        };
+
+        /// <summary>
+        /// Oscillates around this <see cref="Vector2"/>: adds <see cref="OscillationSettings.Evaluate"/> at <paramref name="_Time"/>, using its X and Y axes. <br/>
+        /// <i>Pass the time in; nothing is read from <see cref="Time"/>. Call it every frame on the original value, not on the previous result.</i>
+        /// </summary>
+        /// <param name="_Vector2">The original value to oscillate around.</param>
+        /// <param name="_Time">Seconds since the oscillation started.</param>
+        /// <param name="_Settings">Speed, amplitude, frequency, noise, fade-in and direction.</param>
+        /// <returns><paramref name="_Vector2"/> plus the oscillation offset.</returns>
+        public static Vector2 Oscillate(this Vector2 _Vector2, float _Time, in OscillationSettings _Settings)
+        {
+            return _Vector2 + (Vector2)_Settings.Evaluate(_Time);
+        }
+
+        /// <summary>
+        /// Adds <paramref name="_Value"/> to both components.
+        /// </summary>
+        /// <param name="_Vector2">The <see cref="Vector2"/> to change.</param>
+        /// <param name="_Value">The value to add.</param>
+        /// <returns><paramref name="_Vector2"/> with <paramref name="_Value"/> added to <c>x</c> and <c>y</c>.</returns>
+        public static Vector2 Plus(this Vector2 _Vector2, float _Value)
+        {
+            return new Vector2(_Vector2.x + _Value, _Vector2.y + _Value);
+        }
+
+        /// <summary>
+        /// Adds <paramref name="_Value"/> to the components on <paramref name="_Axis"/>.
+        /// </summary>
+        /// <param name="_Vector2">The <see cref="Vector2"/> to change.</param>
+        /// <param name="_Axis"><see cref="Axis.X"/>, <see cref="Axis.Y"/> or <see cref="Axis.XY"/>.</param>
+        /// <param name="_Value">The value to add.</param>
+        /// <returns><paramref name="_Vector2"/> with <paramref name="_Value"/> added on <paramref name="_Axis"/>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">When <paramref name="_Axis"/> contains <see cref="Axis.Z"/>.</exception>
         public static Vector2 Plus(this Vector2 _Vector2, Axis _Axis, float _Value) => _Axis switch
         {
             Axis.X => new Vector2(_Vector2.x + _Value, _Vector2.y),
@@ -443,26 +392,26 @@ namespace MomSesImSpcl.Utilities
         };
 
         /// <summary>
-        /// Adds the components of a Vector2 by a specified value.
+        /// Returns the heading in degrees from this point to <paramref name="_Target"/>, with Y pointing down as in screen and GUI space. <br/>
+        /// <i>Unlike <see cref="Vector2.Angle"/>, this is not the angle between two directions: <c>0</c> points to +X, positive angles turn towards -Y.</i>
         /// </summary>
-        /// <param name="_Vector2">The <see cref="Vector2"/> to add to.</param>
-        /// <param name="_Value">The value to add to the component(s).</param>
-        /// <returns>A new <see cref="Vector2"/> with the added value.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Vector2 Plus(this Vector2 _Vector2, float _Value)
+        /// <param name="_Origin">The start point.</param>
+        /// <param name="_Target">The point to head towards.</param>
+        /// <returns>The heading in degrees, from <c>-180</c> to <c>180</c>.</returns>
+        public static float ScreenHeadingTo(this Vector2 _Origin, Vector2 _Target)
         {
-            return new Vector2(_Vector2.x + _Value, _Vector2.y + _Value);
+            var _offset = _Target - _Origin;
+            return Mathf.Atan2(-_offset.y, _offset.x) * Mathf.Rad2Deg;
         }
-        
+
         /// <summary>
-        /// Sets the value of <c>_Vector2</c> on the specified <c>_Axis</c>.
+        /// Sets the components on <paramref name="_Axis"/> to <paramref name="_Value"/>.
         /// </summary>
-        /// <param name="_Vector2">The <see cref="Vector2"/> to set the value for.</param>
-        /// <param name="_Axis">The axis on which to set the value.</param>
-        /// <param name="_Value">The value to set for the specified <c>_Axis</c>.</param>
-        /// <returns>A new <see cref="Vector2"/> with the set value.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">When <c>_Axis</c> is any other value than: <see cref="Axis.X"/>, <see cref="Axis.Y"/> or <see cref="Axis.XY"/>.</exception>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        /// <param name="_Vector2">The <see cref="Vector2"/> to change.</param>
+        /// <param name="_Axis"><see cref="Axis.X"/>, <see cref="Axis.Y"/> or <see cref="Axis.XY"/>.</param>
+        /// <param name="_Value">The value to set.</param>
+        /// <returns><paramref name="_Vector2"/> with <paramref name="_Value"/> on <paramref name="_Axis"/>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">When <paramref name="_Axis"/> contains <see cref="Axis.Z"/>.</exception>
         public static Vector2 Set(this Vector2 _Vector2, Axis _Axis, float _Value) => _Axis switch
         {
             Axis.X => new Vector2(_Value, _Vector2.y),
@@ -472,67 +421,44 @@ namespace MomSesImSpcl.Utilities
         };
 
         /// <summary>
-        /// Sets the component(s) of this <see cref="Vector2"/> to a specified value(s) along the given axes.
+        /// Copies the components on <paramref name="_Axis"/> from <paramref name="_Source"/>.
         /// </summary>
-        /// <param name="_Vector2">The <see cref="Vector2"/> to be modified.</param>
-        /// <param name="_Axis">The axes along which to set the component(s).</param>
-        /// <param name="_Value">The value(s) to set the component(s) to.</param>
-        /// <returns>A new <see cref="Vector2"/> with the set values.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">When the given <see cref="Axis"/> is not handled by this method.</exception>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Vector2 Set(this Vector2 _Vector2, Axis _Axis, Vector2 _Value)
+        /// <param name="_Vector2">The <see cref="Vector2"/> to change.</param>
+        /// <param name="_Axis"><see cref="Axis.X"/>, <see cref="Axis.Y"/> or <see cref="Axis.XY"/>.</param>
+        /// <param name="_Source">The <see cref="Vector2"/> to copy the components from.</param>
+        /// <returns><paramref name="_Vector2"/> with the components of <paramref name="_Source"/> on <paramref name="_Axis"/>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">When <paramref name="_Axis"/> contains <see cref="Axis.Z"/>.</exception>
+        public static Vector2 Set(this Vector2 _Vector2, Axis _Axis, Vector2 _Source) => _Axis switch
         {
-            var _vector2 = _Value.Get(_Axis);
+            Axis.X => new Vector2(_Source.x, _Vector2.y),
+            Axis.Y => new Vector2(_Vector2.x, _Source.y),
+            Axis.XY => _Source,
+            _ => throw new ArgumentOutOfRangeException(nameof(_Axis), _Axis, null)
+        };
 
-            return _Axis switch
-            {
-                Axis.X => _Vector2.Set(Axis.X, _vector2.x),
-                Axis.Y => _Vector2.Set(Axis.Y, _vector2.y),
-                Axis.XY => _Vector2.Set(Axis.X, _vector2.x).Set(Axis.Y, _vector2.y),
-                _ => throw new ArgumentOutOfRangeException(nameof(_Axis), _Axis, null)
-            };
+        /// <summary>
+        /// Returns this <see cref="Vector2"/> with a different <see cref="Vector2.x"/>.
+        /// </summary>
+        /// <param name="_Vector2">The <see cref="Vector2"/> to copy.</param>
+        /// <param name="_X">The new <see cref="Vector2.x"/>.</param>
+        /// <returns>A copy of <paramref name="_Vector2"/> with <see cref="Vector2.x"/> set to <paramref name="_X"/>.</returns>
+        public static Vector2 WithX(this Vector2 _Vector2, float _X)
+        {
+            _Vector2.x = _X;
+            return _Vector2;
         }
 
         /// <summary>
-        /// Checks if any value of this <see cref="Vector2"/> is smaller than the given <see cref="Vector2"/>.
+        /// Returns this <see cref="Vector2"/> with a different <see cref="Vector2.y"/>.
         /// </summary>
-        /// <param name="_Vector2">This <see cref="Vector2"/>.</param>
-        /// <param name="_Other">The <see cref="Vector2"/> to compare to.</param>
-        /// <returns><c>true</c> if this <see cref="Vector2"/> is smaller, otherwise <c>false</c>.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool Smaller(this Vector2 _Vector2, Vector2 _Other)
+        /// <param name="_Vector2">The <see cref="Vector2"/> to copy.</param>
+        /// <param name="_Y">The new <see cref="Vector2.y"/>.</param>
+        /// <returns>A copy of <paramref name="_Vector2"/> with <see cref="Vector2.y"/> set to <paramref name="_Y"/>.</returns>
+        public static Vector2 WithY(this Vector2 _Vector2, float _Y)
         {
-            return _Vector2.x < _Other.x || _Vector2.y < _Other.y;
+            _Vector2.y = _Y;
+            return _Vector2;
         }
-        
-        /// <summary>
-        /// Sets the x component of a <see cref="Vector2"/> to a specified value.
-        /// </summary>
-        /// <param name="_Vector">The <see cref="Vector2"/> to modify.</param>
-        /// <param name="_X">The x-coordinate to set or add.</param>
-        /// <returns>This <c>Vector2</c> with the modified x-coordinate.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Vector2 WithX(this Vector2 _Vector, float _X)
-        {
-            _Vector.x = _X;
-            
-            return _Vector;
-        }
-
-        /// <summary>
-        /// Sets the y component of a <see cref="Vector2"/> to a specified value.
-        /// </summary>
-        /// <param name="_Vector">The <see cref="Vector2"/> to modify the y-component for.</param>
-        /// <param name="_Y">The value to set or add to the y-component.</param>
-        /// <returns>This <c>_Vector</c> with the modified y-component.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Vector2 WithY(this Vector2 _Vector, float _Y)
-        {
-            _Vector.y = _Y;
-            
-            return _Vector;
-        }
-
         #endregion
     }
 }
