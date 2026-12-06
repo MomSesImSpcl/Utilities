@@ -76,6 +76,7 @@ These override the per-file verdicts where they differ.
 | 10 | Odin: rewrite with plain Unity drawers where the outcome is the same; otherwise keep the feature for Odin users. All Odin-only code moves into its own assembly `MomSesImSpcl.Utilities.Odin` with `defineConstraints: ["ODIN_INSPECTOR"]`, instead of `#if` blocks in shared files. |
 | 11 | Smaller API choices: use Unity built-ins where possible (for example `TextAnchor` instead of `Corner`). |
 | 12 | Names (types, files, members) may change wherever a clearer name fits; every rename is listed in `MIGRATION.md`. All XML documentation is rewritten in the Unity-Performance doc style as each file is touched. |
+| 13 | Third-party integrations are kept, each in its own assembly that compiles only when the plugin is installed. Triage and detection per plugin: [`G-third-party.md`](G-third-party.md). This overrides the "no third-party dependencies" part of the restructure. |
 
 ## After the decisions
 
