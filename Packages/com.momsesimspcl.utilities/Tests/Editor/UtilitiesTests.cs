@@ -172,6 +172,27 @@ namespace MomSesImSpcl.Utilities.Tests
         {
             Assert.DoesNotThrow(Editor.EditorConsole.Clear);
         }
+
+        /// <summary>
+        /// <see cref="CallerInfo.Capture"/> records this method and line; the text names the file, not a guessed class.
+        /// </summary>
+        [Test]
+        public void CallerInfo_CapturesCaller()
+        {
+            var _info = CallerInfo.Capture(); var _line = LineHere();
+
+            Assert.AreEqual(nameof(CallerInfo_CapturesCaller), _info.MemberName);
+            Assert.AreEqual(_line, _info.LineNumber);
+            Assert.AreEqual($"UtilitiesTests.cs:{_line} {nameof(CallerInfo_CapturesCaller)}", _info.ToString(false));
+            StringAssert.StartsWith($"<a href=\"{_info.FilePath}\" line=\"{_line}\">", _info.ToString(true));
+        }
+
+        /// <summary>
+        /// Returns the line it is called from.
+        /// </summary>
+        /// <param name="_Line">Filled in by the compiler.</param>
+        /// <returns>The caller's line.</returns>
+        private static int LineHere([System.Runtime.CompilerServices.CallerLineNumber] int _Line = 0) => _Line;
         #endregion
     }
 }
