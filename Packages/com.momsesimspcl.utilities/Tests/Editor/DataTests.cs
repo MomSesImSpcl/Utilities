@@ -224,43 +224,75 @@ namespace MomSesImSpcl.Utilities.Tests
         }
 
         /// <summary>
-        /// <see cref="SerializedDictionary{TKey,TValue}"/> keeps rows with a duplicate or missing key in the list, leaves them out of the dictionary, and rebuilds the list only after a change through code.
+        /// Unity 6.6 serializes a native <see cref="Dictionary{TKey,TValue}"/> as a list of <c>key</c>/<c>value</c> rows, in assets and in <see cref="JsonUtility"/>. <br/>
+        /// <i>Replaces v4's <c>SerializedDictionary</c>.</i>
         /// </summary>
         [Test]
-        public void SerializedDictionary_IgnoresBadRows()
+        public void NativeDictionary_Serializes()
         {
-            var _holder = ScriptableObject.CreateInstance<DictionaryHolder>();
-            var _destroyed = ScriptableObject.CreateInstance<DictionaryHolder>();
+            const string PATH = "Assets/NativeDictionaryTest.asset";
+            var _holder = ScriptableObject.CreateInstance<NativeDictionaryHolder>();
+            _holder.prices["sword"] = 5;
+            _holder.prices["shield"] = 3;
 
             try
             {
-                _holder.objects.Add(_destroyed, 1);
-                _holder.objects.Add(_holder, 2);
-                var _objectsJson = JsonUtility.ToJson(_holder);
-                Object.DestroyImmediate(_destroyed);
-                JsonUtility.FromJsonOverwrite(_objectsJson, _holder);
-                JsonUtility.FromJsonOverwrite("{\"names\":{\"list\":[{\"key\":\"a\",\"value\":1},{\"key\":\"a\",\"value\":2},{\"key\":\"b\",\"value\":3}]}}", _holder);
+                AssetDatabase.CreateAsset(_holder, PATH);
+                AssetDatabase.SaveAssets();
+                StringAssert.Contains("  prices:\n  - key: sword\n    value: 5\n  - key: shield\n    value: 3\n", File.ReadAllText(Path.GetFullPath(PATH)));
 
-                Assert.AreEqual(2, _holder.names.Count);
-                Assert.AreEqual(1, _holder.names["a"]);
-                Assert.AreEqual(1, _holder.objects.Count);
-                Assert.AreEqual(2, _holder.objects[_holder]);
-
-                using (var _serializedObject = new SerializedObject(_holder))
-                {
-                    Assert.AreEqual("Ignored rows:\nElement 1 repeats the key of element 0.", SerializedDictionaryDrawer.GetWarning(_serializedObject.FindProperty("names.list")));
-                    Assert.AreEqual("Ignored rows:\nElement 0 has no key.", SerializedDictionaryDrawer.GetWarning(_serializedObject.FindProperty("objects.list")));
-                }
-
-                StringAssert.Contains("\"value\":2},{\"key\":\"b\"", JsonUtility.ToJson(_holder), "Not dirty: the list keeps the ignored row.");
-
-                Assert.IsFalse(_holder.names.Remove(new KeyValuePair<string, int>("a", 2)));
-                Assert.IsTrue(_holder.names.Remove(new KeyValuePair<string, int>("a", 1)));
-                StringAssert.Contains("\"names\":{\"list\":[{\"key\":\"b\",\"value\":3}]}", JsonUtility.ToJson(_holder), "Dirty: the list is rebuilt from the dictionary.");
+                var _copy = ScriptableObject.CreateInstance<NativeDictionaryHolder>();
+                JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(_holder), _copy);
+                Assert.AreEqual(3, _copy.prices["shield"]);
+                Object.DestroyImmediate(_copy);
             }
             finally
             {
-                Object.DestroyImmediate(_holder);
+                AssetDatabase.DeleteAsset(PATH);
+            }
+        }
+
+        /// <summary>
+        /// v4's <c>SerializedDictionary</c> data (<c>field: list: [key, value]</c>) doesn't load into a native <see cref="Dictionary{TKey,TValue}"/> of the same name, but a legacy field with <see cref="UnityEngine.Serialization.FormerlySerializedAs"/> reads it, so it can be copied over. <br/>
+        /// <i>The process <c>MIGRATION.md</c> documents.</i>
+        /// </summary>
+        [Test]
+        public void NativeDictionary_MigratesV4Data()
+        {
+            const string PATH = "Assets/NativeDictionaryMigrationTest.asset";
+            var _holder = ScriptableObject.CreateInstance<NativeDictionaryHolder>();
+
+            try
+            {
+                AssetDatabase.CreateAsset(_holder, PATH);
+                AssetDatabase.SaveAssets();
+                var _fullPath = Path.GetFullPath(PATH);
+                var _yaml = File.ReadAllText(_fullPath);
+                File.WriteAllText(_fullPath, _yaml.Substring(0, _yaml.IndexOf("  prices:", StringComparison.Ordinal)) + "  prices:\n    list:\n    - key: sword\n      value: 7\n    - key: shield\n      value: 2\n");
+                AssetDatabase.ImportAsset(PATH, ImportAssetOptions.ForceUpdate);
+                _holder = AssetDatabase.LoadAssetAtPath<NativeDictionaryHolder>(PATH);
+
+                Assert.AreEqual(0, _holder.prices.Count, "The native dictionary doesn't read v4's layout.");
+                Assert.AreEqual(2, _holder.oldPrices.list.Count, "The legacy field reads it.");
+
+                foreach (var _pair in _holder.oldPrices.list)
+                {
+                    _holder.prices.TryAdd(_pair.key, _pair.value);
+                }
+
+                _holder.oldPrices.list.Clear();
+                EditorUtility.SetDirty(_holder);
+                AssetDatabase.SaveAssets();
+                AssetDatabase.ImportAsset(PATH, ImportAssetOptions.ForceUpdate);
+                _holder = AssetDatabase.LoadAssetAtPath<NativeDictionaryHolder>(PATH);
+
+                Assert.AreEqual(7, _holder.prices["sword"]);
+                Assert.AreEqual(2, _holder.prices["shield"]);
+                StringAssert.Contains("  prices:\n  - key: sword\n    value: 7\n", File.ReadAllText(_fullPath));
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(PATH);
             }
         }
         #endregion
@@ -281,21 +313,6 @@ namespace MomSesImSpcl.Utilities.Tests
 
             /// <inheritdoc/>
             public void OnAfterDeserialize() { }
-        }
-
-        /// <summary>
-        /// Holds <see cref="SerializedDictionary{TKey,TValue}"/>s to serialize.
-        /// </summary>
-        private sealed class DictionaryHolder : ScriptableObject
-        {
-            /// <summary>
-            /// A dictionary with string keys.
-            /// </summary>
-            public SerializedDictionary<string, int> names = new();
-            /// <summary>
-            /// A dictionary with <see cref="Object"/> keys.
-            /// </summary>
-            public SerializedDictionary<Object, int> objects = new();
         }
         #endregion
     }
