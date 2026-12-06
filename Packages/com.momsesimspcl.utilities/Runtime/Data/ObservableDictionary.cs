@@ -2,71 +2,69 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// A dictionary that provides notifications when items are added, removed, or updated.
+    /// A <see cref="Dictionary{TKey,TValue}"/> that raises an event for every change. <br/>
+    /// <i>Each event is raised after the change is made, before the changing method returns.</i> <br/>
+    /// <b>Not thread-safe, like <see cref="Dictionary{TKey,TValue}"/>.</b>
     /// </summary>
-    /// <typeparam name="K">The type of keys in the dictionary.</typeparam>
-    /// <typeparam name="V">The type of values in the dictionary.</typeparam>
-    public sealed class ObservableDictionary<K, V> : IDictionary<K, V>
+    /// <typeparam name="TKey">The type of the keys.</typeparam>
+    /// <typeparam name="TValue">The type of the values.</typeparam>
+    public sealed class ObservableDictionary<TKey, TValue> : IDictionary<TKey, TValue>, IReadOnlyDictionary<TKey, TValue> where TKey : notnull
     {
         #region Fields
         /// <summary>
-        /// Underlying dictionary that stores the key-value pairs.
+        /// Stores the entries.
         /// </summary>
-        private readonly Dictionary<K, V> dictionary = new();
+        private readonly Dictionary<TKey, TValue> dictionary;
         #endregion
-        
+
         #region Events
         /// <summary>
-        /// Event triggered when an item is added to the dictionary.
+        /// Raised with the key and value of each added entry.
         /// </summary>
-        /// <remarks>
-        /// This event provides the key and value of the item that was added.
-        /// </remarks>
-        public event Action<K,V>? OnItemAdded;
+        public event Action<TKey, TValue>? ItemAdded;
         /// <summary>
-        /// Event triggered when an item is removed from the dictionary.
+        /// Raised with the key and the removed value of each removed entry. Not raised by <see cref="Clear"/>.
         /// </summary>
-        /// <remarks>
-        /// This event provides the key of the item that was removed.
-        /// </remarks>
-        public event Action<K>? OnItemRemoved;
+        public event Action<TKey, TValue>? ItemRemoved;
         /// <summary>
-        /// Event that is triggered when an item in the dictionary is updated.
+        /// Raised with the key and the new value when the indexer replaces a value with a different one.
         /// </summary>
-        /// <remarks>
-        /// This event provides the key and value of the item that was added.
-        /// </remarks>
-        public event Action<K,V>? OnItemUpdated;
+        public event Action<TKey, TValue>? ItemUpdated;
+        /// <summary>
+        /// Raised once by <see cref="Clear"/>, instead of <see cref="ItemRemoved"/> per entry.
+        /// </summary>
+        public event Action? Cleared;
         #endregion
-        
-        #region Indexer
 
+        #region Indexer
         /// <summary>
-        /// Gets or sets the value associated with the specified key in the dictionary.
-        /// If the key does not exist in the dictionary, it adds the key and value and triggers the OnItemAdded event.
-        /// If the key exists, it updates the value and triggers the OnItemUpdated event.
+        /// Gets the value of <c>_Key</c>, or sets it: raises <see cref="ItemAdded"/> for a new key, <see cref="ItemUpdated"/> for a different value of an existing key, nothing for an equal value.
         /// </summary>
-        /// <param name="_Key">The key of the value to get or set.</param>
-        /// <returns>The value associated with the specified key.</returns>
-        /// <exception cref="KeyNotFoundException">The property is retrieved and key does not exist in the collection.</exception>
-        public V this[K _Key]
+        /// <param name="_Key">The key.</param>
+        /// <exception cref="KeyNotFoundException">When getting a key that doesn't exist.</exception>
+        public TValue this[TKey _Key]
         {
             get => this.dictionary[_Key];
             set
             {
-                if (!this.dictionary.TryAdd(_Key, value))
+                if (this.dictionary.TryGetValue(_Key, out var _current))
                 {
+                    if (EqualityComparer<TValue>.Default.Equals(_current, value))
+                    {
+                        return;
+                    }
+
                     this.dictionary[_Key] = value;
-                    this.OnItemUpdated?.Invoke(_Key, value);
+                    this.ItemUpdated?.Invoke(_Key, value);
                 }
                 else
                 {
-                    this.OnItemAdded?.Invoke(_Key, value);
+                    this.dictionary.Add(_Key, value);
+                    this.ItemAdded?.Invoke(_Key, value);
                 }
             }
         }
@@ -74,142 +72,165 @@ namespace MomSesImSpcl.Utilities
 
         #region Properties
         /// <summary>
-        /// Collection of keys contained in the dictionary.
+        /// The keys, enumerable without allocating.
         /// </summary>
-        public ICollection<K> Keys => this.dictionary.Keys;
+        public Dictionary<TKey, TValue>.KeyCollection Keys => this.dictionary.Keys;
         /// <summary>
-        /// Gets a collection containing the values in the dictionary.
+        /// The values, enumerable without allocating.
         /// </summary>
-        public ICollection<V> Values => this.dictionary.Values;
+        public Dictionary<TKey, TValue>.ValueCollection Values => this.dictionary.Values;
         /// <summary>
-        /// Gets the number of key-value pairs contained in the dictionary.
+        /// The number of entries.
         /// </summary>
         public int Count => this.dictionary.Count;
+        /// <inheritdoc/>
+        ICollection<TKey> IDictionary<TKey, TValue>.Keys => this.dictionary.Keys;
+        /// <inheritdoc/>
+        ICollection<TValue> IDictionary<TKey, TValue>.Values => this.dictionary.Values;
+        /// <inheritdoc/>
+        IEnumerable<TKey> IReadOnlyDictionary<TKey, TValue>.Keys => this.dictionary.Keys;
+        /// <inheritdoc/>
+        IEnumerable<TValue> IReadOnlyDictionary<TKey, TValue>.Values => this.dictionary.Values;
         /// <summary>
-        /// Gets a value indicating whether the dictionary is read-only.
+        /// Always false.
         /// </summary>
-        /// <returns>true if the dictionary is read-only; otherwise, false.</returns>
-        public bool IsReadOnly => false;
+        bool ICollection<KeyValuePair<TKey, TValue>>.IsReadOnly => false;
         #endregion
-        
+
+        #region Constructors
+        /// <summary>
+        /// Creates an empty <see cref="ObservableDictionary{TKey,TValue}"/>.
+        /// </summary>
+        /// <param name="_Comparer">Compares the keys; <c>null</c> for <see cref="EqualityComparer{T}.Default"/>.</param>
+        public ObservableDictionary(IEqualityComparer<TKey>? _Comparer = null) : this(0, _Comparer) { }
+
+        /// <summary>
+        /// Creates an empty <see cref="ObservableDictionary{TKey,TValue}"/> with room for <c>_Capacity</c> entries.
+        /// </summary>
+        /// <param name="_Capacity">The number of entries to allocate room for.</param>
+        /// <param name="_Comparer">Compares the keys; <c>null</c> for <see cref="EqualityComparer{T}.Default"/>.</param>
+        public ObservableDictionary(int _Capacity, IEqualityComparer<TKey>? _Comparer = null)
+        {
+            this.dictionary = new Dictionary<TKey, TValue>(_Capacity, _Comparer);
+        }
+        #endregion
+
         #region Methods
         /// <summary>
-        /// Adds the given <see cref="KeyValuePair{TKey,TValue}.Key"/> and <see cref="KeyValuePair{TKey,TValue}.Value"/> to <see cref="dictionary"/> and invokes <see cref="OnItemAdded"/>.
+        /// Adds an entry and raises <see cref="ItemAdded"/>.
         /// </summary>
-        /// <param name="_KeyValuePair">The <see cref="KeyValuePair{TKey,TValue}.Key"/> to add to <see cref="dictionary"/>.</param>
-        public void Add(KeyValuePair<K, V> _KeyValuePair)
-        {
-            this.Add(_KeyValuePair.Key, _KeyValuePair.Value);
-        }
-
-        /// <summary>
-        /// Adds the specified key and value to the dictionary and invokes the OnItemAdded event.
-        /// </summary>
-        /// <param name="_Key">The key to add to the dictionary.</param>
-        /// <param name="_Value">The value to add to the dictionary.</param>
-        public void Add(K _Key, V _Value)
+        /// <param name="_Key">The key.</param>
+        /// <param name="_Value">The value.</param>
+        /// <exception cref="ArgumentException">When the key already exists.</exception>
+        public void Add(TKey _Key, TValue _Value)
         {
             this.dictionary.Add(_Key, _Value);
-            this.OnItemAdded?.Invoke(_Key, _Value);
+            this.ItemAdded?.Invoke(_Key, _Value);
+        }
+
+        /// <inheritdoc cref="Add(TKey, TValue)"/>
+        /// <param name="_Item">The entry.</param>
+        void ICollection<KeyValuePair<TKey, TValue>>.Add(KeyValuePair<TKey, TValue> _Item)
+        {
+            this.Add(_Item.Key, _Item.Value);
         }
 
         /// <summary>
-        /// Removes the given <see cref="KeyValuePair{TKey,TValue}"/> from <see cref="dictionary"/>.
+        /// Removes the entry with <c>_Key</c> and raises <see cref="ItemRemoved"/>.
         /// </summary>
-        /// <param name="_KeyValuePair">The <see cref="KeyValuePair{TKey,TValue}"/> containing the key to remove from <see cref="dictionary"/>.</param>
-        /// <returns><c>true</c> if the element is successfully found and removed; otherwise, <c>false</c>. This method returns <c>false</c> if the key was not found in the original <see cref="dictionary"/>.</returns>
-        public bool Remove(KeyValuePair<K, V> _KeyValuePair)
+        /// <param name="_Key">The key.</param>
+        /// <returns>True if the entry was removed, false if the key doesn't exist.</returns>
+        public bool Remove(TKey _Key)
         {
-            return this.Remove(_KeyValuePair.Key);
-        }
-
-        /// <summary>
-        /// Removes the element with the specified key from the <see cref="ObservableDictionary{K,V}"/> and invokes <see cref="OnItemRemoved"/> if successful.
-        /// </summary>
-        /// <param name="_Key">The key of the element to remove from the dictionary.</param>
-        /// <returns>true if the element is successfully removed; otherwise, false.</returns>
-        public bool Remove(K _Key)
-        {
-            if (this.dictionary.Remove(_Key))
+            if (!this.dictionary.Remove(_Key, out var _value))
             {
-                this.OnItemRemoved?.Invoke(_Key);
-                return true;
+                return false;
             }
-            
-            return false;
+
+            this.ItemRemoved?.Invoke(_Key, _value);
+            return true;
         }
 
         /// <summary>
-        /// Attempts to get the value associated with the specified key from the dictionary.
+        /// Removes the entry only if both its key and its value match <c>_Item</c>, and raises <see cref="ItemRemoved"/>.
         /// </summary>
-        /// <param name="_Key">The key whose value to get.</param>
-        /// <param name="_Value">When this method returns, contains the value associated with the specified key, if the key is found; otherwise, the default value for the type of the value parameter.</param>
-        /// <returns>true if the dictionary contains an element with the specified key; otherwise, false.</returns>
-        public bool TryGetValue(K _Key, out V _Value)
+        /// <param name="_Item">The entry to remove.</param>
+        /// <returns>True if the entry was removed, false if the key doesn't exist or has a different value.</returns>
+        public bool Remove(KeyValuePair<TKey, TValue> _Item)
+        {
+            if (!((ICollection<KeyValuePair<TKey, TValue>>)this.dictionary).Remove(_Item))
+            {
+                return false;
+            }
+
+            this.ItemRemoved?.Invoke(_Item.Key, _Item.Value);
+            return true;
+        }
+
+        /// <summary>
+        /// Removes every entry and raises <see cref="Cleared"/> once. Does nothing when empty.
+        /// </summary>
+        public void Clear()
+        {
+            if (this.dictionary.Count == 0)
+            {
+                return;
+            }
+
+            this.dictionary.Clear();
+            this.Cleared?.Invoke();
+        }
+
+        /// <summary>
+        /// Gets the value of <c>_Key</c>.
+        /// </summary>
+        /// <param name="_Key">The key.</param>
+        /// <param name="_Value">The value; <c>default</c> when the method returns false.</param>
+        /// <returns>True if the key exists, false otherwise.</returns>
+        public bool TryGetValue(TKey _Key, out TValue _Value)
         {
             return this.dictionary.TryGetValue(_Key, out _Value);
         }
 
         /// <summary>
-        /// Determines whether the dictionary contains the specified key.
+        /// Checks if <c>_Key</c> exists.
         /// </summary>
-        /// <param name="_Key">The key to locate in the dictionary.</param>
-        /// <returns>true if the dictionary contains an element with the specified key; otherwise, false.</returns>
-        public bool ContainsKey(K _Key)
+        /// <param name="_Key">The key.</param>
+        /// <returns>True if the key exists, false otherwise.</returns>
+        public bool ContainsKey(TKey _Key)
         {
             return this.dictionary.ContainsKey(_Key);
         }
 
-        /// <summary>
-        /// Determines whether the dictionary contains a specific key-value pair.
-        /// </summary>
-        /// <param name="_KeyValuePair">The key-value pair to locate in the dictionary.</param>
-        /// <returns>true if the key-value pair is found in the dictionary; otherwise, false.</returns>
-        public bool Contains(KeyValuePair<K, V> _KeyValuePair)
+        /// <inheritdoc/>
+        bool ICollection<KeyValuePair<TKey, TValue>>.Contains(KeyValuePair<TKey, TValue> _Item)
         {
-            return this.dictionary.Contains(_KeyValuePair);
+            return ((ICollection<KeyValuePair<TKey, TValue>>)this.dictionary).Contains(_Item);
+        }
+
+        /// <inheritdoc/>
+        void ICollection<KeyValuePair<TKey, TValue>>.CopyTo(KeyValuePair<TKey, TValue>[] _Array, int _ArrayIndex)
+        {
+            ((ICollection<KeyValuePair<TKey, TValue>>)this.dictionary).CopyTo(_Array, _ArrayIndex);
         }
 
         /// <summary>
-        /// Removes all keys and values from the <see cref="ObservableDictionary{K, V}"/> and invokes <see cref="OnItemRemoved"/> for each removed item.
+        /// Returns an enumerator over the entries, without allocating.
         /// </summary>
-        public void Clear()
+        /// <returns>The <see cref="Dictionary{TKey,TValue}.Enumerator"/>.</returns>
+        public Dictionary<TKey, TValue>.Enumerator GetEnumerator()
         {
-            // ReSharper disable once InconsistentNaming
-            for (var i = this.dictionary.Count; i >= 0; i--)
-            {
-                var _key = this.dictionary.Keys.ElementAt(i);
-                this.dictionary.Remove(_key);
-                this.OnItemRemoved?.Invoke(_key);
-            }
+            return this.dictionary.GetEnumerator();
         }
 
-        /// <summary>
-        /// Copies the elements of the dictionary to an array, starting at a particular array index.
-        /// </summary>
-        /// <param name="_Array">The one-dimensional array that is the destination of the elements copied from the dictionary. The array must have zero-based indexing.</param>
-        /// <param name="_ArrayIndex">The zero-based index in the array at which copying begins.</param>
-        public void CopyTo(KeyValuePair<K, V>[] _Array, int _ArrayIndex)
+        /// <inheritdoc/>
+        IEnumerator<KeyValuePair<TKey, TValue>> IEnumerable<KeyValuePair<TKey, TValue>>.GetEnumerator()
         {
-            ((ICollection<KeyValuePair<K, V>>)this.dictionary).CopyTo(_Array, _ArrayIndex);
+            return this.dictionary.GetEnumerator();
         }
 
-        /// <summary>
-        /// Returns an enumerator that iterates through <see cref="dictionary"/>.
-        /// </summary>
-        /// <returns>An enumerator that iterates through <see cref="dictionary"/>.</returns>
+        /// <inheritdoc/>
         IEnumerator IEnumerable.GetEnumerator()
-        {
-            return GetEnumerator();
-        }
-
-        /// <summary>
-        /// Returns an enumerator that iterates through the dictionary.
-        /// </summary>
-        /// <returns>
-        /// An enumerator for the dictionary.
-        /// </returns>
-        public IEnumerator<KeyValuePair<K, V>> GetEnumerator()
         {
             return this.dictionary.GetEnumerator();
         }

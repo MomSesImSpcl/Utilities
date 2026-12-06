@@ -1,73 +1,55 @@
+#nullable enable
 using System;
 using UnityEngine;
-using Debug = UnityEngine.Debug;
 using Object = UnityEngine.Object;
 
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Wrapper to serialize an interface in the inspector.
+    /// A serializable reference to a <see cref="Object"/> that implements <c>T</c>, e.g. a component or asset behind an interface. <br/>
+    /// <i><c>[SerializeReference]</c> can't hold a <see cref="Object"/>, so this stores the <see cref="Object"/> and casts it.</i> <br/>
+    /// <i>The Inspector accepts only <see cref="Object"/>s that implement <c>T</c>; for a <see cref="GameObject"/> it takes its first component that does.</i>
     /// </summary>
-    /// <typeparam name="T">Should be an interface.</typeparam>
+    /// <typeparam name="T">The interface (or class) the <see cref="Object"/> must implement.</typeparam>
     [Serializable]
-    public sealed class InterfaceReference<T>
-#if UNITY_EDITOR
-        : ISerializationCallbackReceiver
-#endif
-        where T : class
+    public sealed class InterfaceReference<T> where T : class
     {
         #region Inspector Fields
-        [Tooltip("Reference to the Object that implements the given interface of type T.")]
-        [SerializeField] private Object interfaceReference;
+        [Tooltip("The Object that implements the interface.")]
+        [SerializeField] private Object? target;
         #endregion
-        
-        #region Properites
+
+        #region Properties
         /// <summary>
-        /// Returns <see cref="interfaceReference"/> as the interface <c>T</c>.
+        /// The referenced <see cref="Object"/> as <c>T</c>; <c>null</c> if none is set, it was destroyed, or it doesn't implement <c>T</c>.
         /// </summary>
-        public T Interface => this.interfaceReference as T;
+        public T? Interface => this.target != null ? this.target as T : null;
         #endregion
-        
+
+        #region Constructors
+        /// <summary>
+        /// Creates an empty reference.
+        /// </summary>
+        public InterfaceReference() { }
+
+        /// <summary>
+        /// Creates a reference to <c>_Target</c>.
+        /// </summary>
+        /// <param name="_Target">A <see cref="Object"/> that implements <c>T</c>.</param>
+        /// <exception cref="ArgumentException">When <c>_Target</c> doesn't implement <c>T</c>.</exception>
+        public InterfaceReference(T _Target)
+        {
+            this.target = _Target as Object ?? throw new ArgumentException($"Must be a {nameof(Object)}.", nameof(_Target));
+        }
+        #endregion
+
         #region Operators
         /// <summary>
-        /// Implicitly checks if <see cref="interfaceReference"/> is not <c>null</c>.
+        /// Checks if the reference points to a live <see cref="Object"/> that implements <c>T</c>.
         /// </summary>
-        /// <param name="_InterfaceReference">The <see cref="InterfaceReference{T}"/> to check the <see cref="interfaceReference"/> of.</param>
-        /// <returns><c>true</c> if <see cref="interfaceReference"/> is not <c>null</c>, otherwise <c>false</c>.</returns>
-        public static implicit operator bool(InterfaceReference<T> _InterfaceReference) => _InterfaceReference.interfaceReference is not null;
+        /// <param name="_Reference">The <see cref="InterfaceReference{T}"/> to check.</param>
+        /// <returns>True if <see cref="Interface"/> isn't <c>null</c>, false otherwise, also for a destroyed <see cref="Object"/>.</returns>
+        public static implicit operator bool(InterfaceReference<T>? _Reference) => _Reference?.Interface is not null;
         #endregion
-        
-#if UNITY_EDITOR
-        #region Methods
-        private void OnValidate()
-        {
-            if (this.interfaceReference is T || this.interfaceReference is not GameObject _gameObject)
-            {
-                return;
-            }
-                
-            this.interfaceReference = null;
-                    
-            foreach (var _component in _gameObject.GetComponents<Component>())
-            {
-                if (_component is not T)
-                {
-                    continue;
-                }
-                        
-                this.interfaceReference = _component;
-                break;
-            }
-
-            if (this.interfaceReference is null)
-            {
-                Debug.LogWarning($"The given GameObject doesn't implement the interface: {typeof(T).Name}");
-            }
-        }
-        
-        void ISerializationCallbackReceiver.OnBeforeSerialize() => this.OnValidate();
-        void ISerializationCallbackReceiver.OnAfterDeserialize() { }
-        #endregion
-#endif
     }
 }

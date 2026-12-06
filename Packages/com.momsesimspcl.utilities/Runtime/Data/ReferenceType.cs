@@ -4,48 +4,48 @@ using UnityEngine;
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Wrapper class that contains a primitive <see cref="Type"/> to use it as a reference <see cref="Type"/>.
+    /// A serializable class that holds one value, so a struct can be shared by reference, e.g. between components or in a <c>[SerializeReference]</c> field. <br/>
+    /// <i>For a value that doesn't need to be serialized use <see cref="System.Runtime.CompilerServices.StrongBox{T}"/>.</i>
     /// </summary>
+    /// <typeparam name="T">The type of the value.</typeparam>
     [Serializable]
     public sealed class ReferenceType<T> where T : struct
     {
         #region Inspector Fields
-        [Tooltip("The value of the Reference Type wrapper.")]
+        [Tooltip("The value.")]
         [SerializeField] private T value;
         #endregion
-        
+
         #region Properties
         /// <summary>
-        /// Contains the value of the primitive <see cref="Type"/>.
+        /// The value.
         /// </summary>
         public T Value { get => this.value; set => this.value = value; }
         #endregion
-        
+
         #region Operators
         /// <summary>
-        /// Implicitly converts this <see cref="ReferenceType{T}"/> to the underlying <see cref="Value"/>.
+        /// Gets the <see cref="Value"/> of <c>_ReferenceType</c>.
         /// </summary>
-        /// <param name="_ReferenceType">The <see cref="ReferenceType{T}"/> to get the <see cref="Value"/> from.</param>
-        /// <returns><see cref="Value"/>.</returns>
-        public static implicit operator T(ReferenceType<T> _ReferenceType) => _ReferenceType.Value;
+        /// <param name="_ReferenceType">The <see cref="ReferenceType{T}"/> to read.</param>
+        /// <returns>The <see cref="Value"/>.</returns>
+        /// <exception cref="NullReferenceException">When <c>_ReferenceType</c> is <c>null</c>.</exception>
+        public static explicit operator T(ReferenceType<T> _ReferenceType) => _ReferenceType.value;
         #endregion
-        
+
         #region Constructors
         /// <summary>
-        /// Creates a new <see cref="ReferenceType{T}"/> <see cref="object"/>.
+        /// Creates a <see cref="ReferenceType{T}"/> holding <c>default</c>.
         /// </summary>
-        public ReferenceType()
-        {
-            this.Value = default;
-        }
+        public ReferenceType() { }
 
         /// <summary>
-        /// Creates a new <see cref="ReferenceType{T}"/> <see cref="object"/>.
+        /// Creates a <see cref="ReferenceType{T}"/> holding <c>_Value</c>.
         /// </summary>
-        /// <param name="_Value"><see cref="Value"/>.</param>
+        /// <param name="_Value">The value.</param>
         public ReferenceType(T _Value)
         {
-            this.Value = _Value;
+            this.value = _Value;
         }
         #endregion
     }
