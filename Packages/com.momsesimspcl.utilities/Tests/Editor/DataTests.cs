@@ -5,6 +5,7 @@ using MomSesImSpcl.Utilities.Editor;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
 namespace MomSesImSpcl.Utilities.Tests
@@ -414,9 +415,93 @@ namespace MomSesImSpcl.Utilities.Tests
                 Object.DestroyImmediate(_holder);
             }
         }
+
+        /// <summary>
+        /// <see cref="ShuffleBag{T}"/> rejects <see cref="float.NaN"/>, keeps small chances, and draws exactly the chance per full cycle; v4 rounded 0.004 to 0 and 0.125 to 12%.
+        /// </summary>
+        [Test]
+        public void ShuffleBag_KeepsChance()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => ShuffleBag.BinaryDraw(float.NaN));
+            Assert.Throws<ArgumentOutOfRangeException>(() => ShuffleBag.BinaryDraw(1.5f));
+            Assert.Throws<ArgumentOutOfRangeException>(() => ShuffleBag.BinaryDraw(0.5f, 1));
+            Assert.AreEqual(1, ShuffleBag<bool>.GetSuccessCount(0.0001f, 1000));
+            Assert.AreEqual(999, ShuffleBag<bool>.GetSuccessCount(0.9999f, 1000));
+            Assert.AreEqual(700, ShuffleBag<bool>.GetSuccessCount(0.7f, 1000));
+            Assert.AreEqual(1, ShuffleBag<bool>.GetSuccessCount(0.005f, 100), "Half rounds away from zero.");
+
+            foreach (var (_chance, _draws, _successes) in new[] { (0.004f, 1000, 4), (0.125f, 1000, 125), (0.5f, 10, 5), (0f, 50, 0), (1f, 50, 50) })
+            {
+                var _bag = ShuffleBag.BinaryDraw(_chance);
+                var _count = 0;
+
+                for (var i = 0; i < _draws; i++)
+                {
+                    _count += _bag.Draw() ? 1 : 0;
+                }
+
+                Assert.AreEqual(_successes, _count, $"Chance {_chance}");
+            }
+        }
+
+        /// <summary>
+        /// <see cref="WeightedShuffleBag{T}"/> doesn't serialize its draw state, rebuilds it from the loaded outcomes, skips weights of 0 or less with a warning, and repeats a sequence with the same seed.
+        /// </summary>
+        [Test]
+        public void WeightedShuffleBag_Works()
+        {
+            var _bag = new WeightedShuffleBag<string>(new[] { ("a", 2), ("b", 4) });
+            Assert.AreEqual(3, _bag.Remaining, "Weights reduced by their GCD.");
+            Assert.IsTrue(_bag.Remove("a"));
+            Assert.IsFalse(_bag.Remove("x"));
+
+            Assert.AreEqual("{\"bag\":{\"outcomes\":[{\"key\":\"b\",\"value\":4}]}}", JsonUtility.ToJson(new BagHolder { bag = _bag }), "Only the outcomes are serialized.");
+
+            var _holder = new BagHolder { bag = _bag };
+            JsonUtility.FromJsonOverwrite("{\"bag\":{\"outcomes\":[{\"key\":\"c\",\"value\":3},{\"key\":\"d\",\"value\":0}]}}", _holder);
+            Assert.AreEqual(2, _holder.bag.Outcomes, "The weight-0 row is kept.");
+            Assert.IsTrue(_holder.bag.IsEmpty, "Loading empties the bag.");
+            LogAssert.Expect(LogType.Warning, "WeightedShuffleBag: the outcome d has weight 0 and is never drawn.");
+            Assert.AreEqual("c", _holder.bag.Draw());
+            Assert.AreEqual(0, _holder.bag.Remaining);
+
+            _holder.bag.Clear();
+            Assert.Throws<InvalidOperationException>(() => _holder.bag.Draw());
+
+            var _first = new WeightedShuffleBag<int>(new[] { (1, 1), (2, 1), (3, 1), (4, 1) });
+            var _second = new WeightedShuffleBag<int>(new[] { (1, 1), (2, 1), (3, 1), (4, 1) });
+            _first.Clear();
+            _second.Clear();
+
+            for (var i = 1; i <= 8; i++)
+            {
+                _first.Add(i, 1);
+                _second.Add(i, 1);
+            }
+
+            var _randomA = Unity.Mathematics.Random.CreateFromIndex(7);
+            var _randomB = Unity.Mathematics.Random.CreateFromIndex(7);
+
+            for (var i = 0; i < 16; i++)
+            {
+                Assert.AreEqual(_first.Draw(ref _randomA), _second.Draw(ref _randomB));
+            }
+        }
         #endregion
 
         #region Types
+        /// <summary>
+        /// Holds a <see cref="WeightedShuffleBag{T}"/> to serialize.
+        /// </summary>
+        [Serializable]
+        private sealed class BagHolder
+        {
+            /// <summary>
+            /// The bag to serialize.
+            /// </summary>
+            public WeightedShuffleBag<string> bag = null!;
+        }
+
         /// <summary>
         /// Holds a <see cref="SelectableList{T}"/> to serialize.
         /// </summary>
