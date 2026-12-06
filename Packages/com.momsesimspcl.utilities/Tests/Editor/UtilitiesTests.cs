@@ -135,6 +135,34 @@ namespace MomSesImSpcl.Utilities.Tests
             Assert.Throws<System.ArgumentException>(() => DebugDraw.Circle(Vector3.zero, Vector3.zero, 1f, Color.red, 0f));
             Assert.DoesNotThrow(() => DebugDraw.Sphere(Vector3.zero, 1f, Color.red, 0f));
         }
+
+        /// <summary>
+        /// <see cref="PlatformDetector"/> returns <see cref="PlatformDetector.Platform.Editor"/> in the editor; v4 returned the active build target's platform.
+        /// </summary>
+        [Test]
+        public void PlatformDetector_Editor()
+        {
+            Assert.AreEqual(PlatformDetector.Platform.Editor, PlatformDetector.GetCurrentPlatform());
+            Assert.AreEqual(PlatformDetector.DeviceFamily.Desktop, PlatformDetector.GetCurrentDeviceFamily());
+        }
+
+        /// <summary>
+        /// <see cref="Benchmark"/> exposes the elapsed time and the heap growth; <c>default(Benchmark)</c> reports nothing instead of the time since timestamp 0.
+        /// </summary>
+        [Test]
+        public void Benchmark_ElapsedAndAllocated()
+        {
+            var _benchmark = Benchmark.Start(TimeResolution.Milliseconds);
+            var _bytes = new byte[1_000_000];
+            System.Threading.Thread.Sleep(20);
+
+            Assert.GreaterOrEqual(_benchmark.Elapsed.TotalMilliseconds, 15d);
+            Assert.GreaterOrEqual(_benchmark.HeapGrowthBytes, _bytes.Length);
+            StringAssert.IsMatch(@"^Elapsed: <b>\d+(\.\d+)?</b> ms \| Heap growth: <b>\d+(\.\d+)?</b> KB$", _benchmark.ToString());
+            Assert.AreEqual(System.TimeSpan.Zero, default(Benchmark).Elapsed);
+            Assert.AreEqual(0L, default(Benchmark).HeapGrowthBytes);
+            Assert.IsFalse(default(Benchmark).IsStarted);
+        }
         #endregion
     }
 }

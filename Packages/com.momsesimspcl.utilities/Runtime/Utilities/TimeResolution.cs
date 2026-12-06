@@ -1,32 +1,32 @@
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Specifies a unit of time measurement.
+    /// The unit <see cref="Benchmark"/> reports elapsed time in.
     /// </summary>
     public enum TimeResolution
     {
         /// <summary>
-        /// Automatically chooses the most appropriate time resolution.
+        /// The largest unit in which the value is at least <c>1</c>, down to <see cref="Nanoseconds"/>.
         /// </summary>
         Auto = 0,
         /// <summary>
-        /// Represents time in seconds (s).
+        /// Seconds (s).
         /// </summary>
         Seconds,
         /// <summary>
-        /// Represents time in milliseconds (1s = 1.000ms).
+        /// Milliseconds (1 s = 1,000 ms).
         /// </summary>
-        MilliSeconds,
+        Milliseconds,
         /// <summary>
-        /// Represents time in microseconds (1s = 1.000.000µs).
+        /// Microseconds (1 s = 1,000,000 µs).
         /// </summary>
-        MicroSeconds,
+        Microseconds,
         /// <summary>
-        /// Represents time in microseconds (1s = 1.000.000.000ns).
+        /// Nanoseconds (1 s = 1,000,000,000 ns).
         /// </summary>
-        NanoSeconds,
+        Nanoseconds,
         /// <summary>
-        /// Represents time in ticks (1 tick = 100ns).
+        /// Raw <see cref="System.Diagnostics.Stopwatch"/> ticks; their length is <c>1 / Stopwatch.Frequency</c> seconds.
         /// </summary>
         Ticks
     }
