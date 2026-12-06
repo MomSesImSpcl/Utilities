@@ -1,272 +1,140 @@
 using System;
-using System.Globalization;
 using UnityEngine;
-using math = Unity.Mathematics.math;
 
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Contains extension methods for <see cref="Camera"/>
+    /// Contains extension methods for <see cref="Camera"/>.
     /// </summary>
     public static class CameraExtensions
     {
         #region Methods
         /// <summary>
-        /// Converts a position from Canvas local coordinates to world coordinates using the provided Camera.
+        /// Converts a local position in a canvas <see cref="RectTransform"/> to the world position at <c>_Distance</c> in front of <c>_Camera</c>. <br/>
+        /// <b>Assumes the canvas rect fills the viewport of <c>_Camera</c>, e.g. a root Screen Space canvas.</b>
         /// </summary>
-        /// <param name="_Camera">The Camera to perform the conversion.</param>
-        /// <param name="_Canvas">The RectTransform of the Canvas containing the local position.</param>
-        /// <param name="_CanvasLocalPos">The local position within the Canvas to convert.</param>
-        /// <returns>The world coordinates corresponding to the Canvas local position.</returns>
-        public static Vector3 CanvasToWorldPosition(this Camera _Camera, RectTransform _Canvas, Vector2 _CanvasLocalPos)
+        /// <param name="_Camera">The <see cref="Camera"/> to project from.</param>
+        /// <param name="_Canvas">The <see cref="RectTransform"/> of the canvas.</param>
+        /// <param name="_CanvasLocalPosition">The local position in <c>_Canvas</c>, relative to its <see cref="RectTransform.pivot"/>.</param>
+        /// <param name="_Distance">The distance in front of <c>_Camera</c>, along its forward axis, in world units.</param>
+        /// <returns>The world position.</returns>
+        public static Vector3 CanvasToWorldPosition(this Camera _Camera, RectTransform _Canvas, Vector2 _CanvasLocalPosition, float _Distance)
         {
-            var _viewportPoint = _CanvasLocalPos + _Canvas.rect.size * _Canvas.pivot;
-            _viewportPoint /= _Canvas.rect.size;
-            var _worldPosition = _Camera.ViewportToWorldPoint(_viewportPoint, Camera.MonoOrStereoscopicEye.Mono);
-            return _worldPosition;
+            var _rect = _Canvas.rect;
+            var _viewportPoint = (_CanvasLocalPosition - _rect.min) / _rect.size;
+            return _Camera.ViewportToWorldPoint(new Vector3(_viewportPoint.x, _viewportPoint.y, _Distance));
         }
 
         /// <summary>
-        /// Calculates the points of the camera frustum at a given distance from the camera.
+        /// Returns the world position of an anchor point of the frustum rectangle at <c>_Distance</c> in front of <c>_Camera</c>. <br/>
+        /// <i>Use the corners for the frustum corners, the edge centers for the midpoints of its edges.</i>
         /// </summary>
-        /// <param name="_Camera">The Camera from which the frustum points are calculated.</param>
-        /// <param name="_DistanceFrom">The world <see cref="Transform.position"/> to calculate the distance to the <see cref="Camera"/> from.</param>
-        /// <param name="_ReturnMidpoints">Set to <c>true</c> to return the midpoints instead of the corners.</param>
-        /// <param name="_Visualize">Set to <c>true</c> visualize the calculated points in the scene.</param>
-        /// <returns>
-        /// An array containing the positions of the four points that form the corners of the frustum at the given distance. <br/>
-        /// <b>[0]:</b> Bottom-Left. <br/>
-        /// <b>[1]:</b> Top-Left. <br/>
-        /// <b>[2]:</b> Top-Right. <br/>
-        /// <b>[3]:</b> Bottom-Right.
-        /// </returns>
-        public static Vector3[] CalculateFrustumPoints(this Camera _Camera, Vector3 _DistanceFrom, bool _ReturnMidpoints = false, bool _Visualize = false)
+        /// <param name="_Camera">The <see cref="Camera"/> whose frustum to use.</param>
+        /// <param name="_Anchor">The corner, edge center or center of the frustum rectangle.</param>
+        /// <param name="_Distance">The distance in front of <c>_Camera</c>, along its forward axis, in world units.</param>
+        /// <returns>The world position of <c>_Anchor</c>.</returns>
+        public static Vector3 GetFrustumPoint(this Camera _Camera, TextAnchor _Anchor, float _Distance)
         {
-            var _distance = Vector3.Distance(_Camera.transform.position, _DistanceFrom);
-            return _Camera.CalculateFrustumPoints(_distance, _ReturnMidpoints, _Visualize);
-        }
-        
-        /// <summary>
-        /// Calculates the points of the camera frustum at a given distance from the camera.
-        /// </summary>
-        /// <param name="_Camera">The Camera from which the frustum points are calculated.</param>
-        /// <param name="_Index">
-        /// The index of the point to return. <br/>
-        /// <b>[0]:</b> Bottom-Left. <br/>
-        /// <b>[1]:</b> Top-Left. <br/>
-        /// <b>[2]:</b> Top-Right. <br/>
-        /// <b>[3]:</b> Bottom-Right.
-        /// </param>
-        /// <param name="_DistanceFrom">The world <see cref="Transform.position"/> to calculate the distance to the <see cref="Camera"/> from.</param>
-        /// <param name="_ReturnMidpoints">Set to <c>true</c> to return the midpoints instead of the corners.</param>
-        /// <param name="_Visualize">Set to <c>true</c> visualize the calculated points in the scene.</param>
-        /// <returns>The position of the point at the given index.</returns>
-        public static Vector3 CalculateFrustumPoints(this Camera _Camera, int _Index, Vector3 _DistanceFrom, bool _ReturnMidpoints = false, bool _Visualize = false)
-        {
-            var _distance = Vector3.Distance(_Camera.transform.position, _DistanceFrom);
-            return _Camera.CalculateFrustumPoints(_Index, _distance, _ReturnMidpoints, _Visualize);
-        }
-        
-        /// <summary>
-        /// Calculates the points of the camera frustum at a given distance from the camera.
-        /// </summary>
-        /// <param name="_Camera">The Camera from which the frustum points are calculated.</param>
-        /// <param name="_Index">
-        /// The index of the point to return. <br/>
-        /// <b>[0]:</b> Bottom-Left. <br/>
-        /// <b>[1]:</b> Top-Left. <br/>
-        /// <b>[2]:</b> Top-Right. <br/>
-        /// <b>[3]:</b> Bottom-Right.
-        /// </param>
-        /// <param name="_DistanceFromCamera">The distance from the camera at which to calculate the frustum points.</param>
-        /// <param name="_ReturnMidpoints">Set to <c>true</c> to return the midpoints instead of the corners.</param>
-        /// <param name="_Visualize">Set to <c>true</c> visualize the calculated points in the scene.</param>
-        /// <returns>The position of the point at the given index.</returns>
-        public static Vector3 CalculateFrustumPoints(this Camera _Camera, int _Index, float _DistanceFromCamera, bool _ReturnMidpoints = false, bool _Visualize = false)
-        {
-            var _points = _Camera.CalculateFrustumPoints(_DistanceFromCamera, _ReturnMidpoints, _Visualize);
-            var _point = _points[_Index];
-            
-            
-            return _point;
-        }
-        
-        /// <summary>
-        /// Calculates the points of the camera frustum at a given distance from the camera.
-        /// </summary>
-        /// <param name="_Camera">The Camera from which the frustum points are calculated.</param>
-        /// <param name="_DistanceFromCamera">The distance from the camera at which to calculate the frustum points.</param>
-        /// <param name="_ReturnMidpoints">Set to <c>true</c> to return the midpoints instead of the corners.</param>
-        /// <param name="_Visualize">Set to <c>true</c> visualize the calculated points in the scene.</param>
-        /// <returns>
-        /// An array containing the positions of the four points that form the corners of the frustum at the given distance. <br/>
-        /// <b>[0]:</b> Bottom-Left. <br/>
-        /// <b>[1]:</b> Top-Left. <br/>
-        /// <b>[2]:</b> Top-Right. <br/>
-        /// <b>[3]:</b> Bottom-Right.
-        /// </returns>
-        public static Vector3[] CalculateFrustumPoints(this Camera _Camera, float _DistanceFromCamera, bool _ReturnMidpoints = false, bool _Visualize = false)
-        {
-            var _frustumCorners = new Vector3[4];
-            
-            if (_Camera.orthographic)
-            {
-                var _halfHeight = _Camera.orthographicSize;
-                var _halfWidth = _halfHeight * _Camera.aspect;
-                
-                _frustumCorners[0] = new Vector3(-_halfWidth, -_halfHeight, _DistanceFromCamera); // Bottom-left
-                _frustumCorners[1] = new Vector3(-_halfWidth, _halfHeight, _DistanceFromCamera);  // Top-left
-                _frustumCorners[2] = new Vector3(_halfWidth, _halfHeight, _DistanceFromCamera);   // Top-right
-                _frustumCorners[3] = new Vector3(_halfWidth, -_halfHeight, _DistanceFromCamera);  // Bottom-right
-                
-                // ReSharper disable once InconsistentNaming
-                for (var i = 0; i < _frustumCorners.Length; i++)
-                {
-                    _frustumCorners[i] = _Camera.transform.TransformPoint(_frustumCorners[i]);
-                }
-            }
-            else
-            {
-                var _normalizedViewportCoordinates = new Rect(0, 0, 1, 1);
-                
-                _Camera.CalculateFrustumCorners(_normalizedViewportCoordinates, _DistanceFromCamera, Camera.MonoOrStereoscopicEye.Mono, _frustumCorners);
-                
-                // ReSharper disable once InconsistentNaming
-                for (var i = 0; i < _frustumCorners.Length; i++)
-                {
-                    _frustumCorners[i] = _Camera.transform.TransformPoint(_frustumCorners[i]);
-                }
-            }
-            
-            if (_ReturnMidpoints)
-            {
-                // ReSharper disable once InconsistentNaming
-                for (var i = 0; i < _frustumCorners.Length; i++)
-                {
-                    _frustumCorners[i] = (_frustumCorners[i] + _frustumCorners[(i + 1) % 4]) / 2;
-                }
-            }
-            
-#if UNITY_EDITOR
-            if (_Visualize)
-            {
-                foreach (var _frustumCorner in _frustumCorners)
-                {
-                    DebugDraw.Sphere(_frustumCorner, 1, Color.red);
-                }
-            }
-#endif
-            return _frustumCorners;
-        }
-        
-        /// <summary>
-        /// Calculates the points where the frustum corners of this <see cref="Camera"/> intersect with the given <c>_TargetHeight</c>.
-        /// </summary>
-        /// <param name="_Camera">The <see cref="Camera"/> to get the frustum of.</param>
-        /// <param name="_TargetHeight"><see cref="Vector3.y"/>-<see cref="Transform.position"/> in world space coordinates.</param>
-        /// <param name="_ReturnMidpoints">Set to <c>true</c> to return the midpoints instead of the corners.</param>
-        /// <param name="_Visualize">Set to <c>true</c> visualize the calculated points in the scene.</param>
-        /// <returns>A <see cref="Vector3"/> <see cref="Array"/> that contains the points where the frustum corners of this <see cref="Camera"/> intersect with the given <c>_TargetHeight</c>.</returns>
-        public static Vector3[] CalculateFrustumPointsAtHeight(this Camera _Camera, float _TargetHeight, bool _ReturnMidpoints = false, bool _Visualize = false)
-        {
-            var _cameraTransform = _Camera.transform;
-            var _distance = _cameraTransform.GetDistanceToHeight(_TargetHeight);
-            var _cameraPosition = _cameraTransform.position;
-            var _frustumCorners = _Camera.CalculateFrustumPoints(_distance, _ReturnMidpoints);
-            var _targetPlane = new Plane(Vector3.up, new Vector3(0, _TargetHeight, 0));
-            
-            // ReSharper disable once InconsistentNaming
-            for (var i = 0; i < _frustumCorners.Length; i++)
-            {
-                var _rayDirection = _frustumCorners[i] - _cameraPosition;
-                var _ray = new Ray(_cameraPosition, _rayDirection);
-        
-                if (_targetPlane.Raycast(_ray, out var _enter))
-                {
-                    _frustumCorners[i] = _ray.GetPoint(_enter);
-                }
-                else
-                {
-                    _frustumCorners[i] = _cameraPosition;
-#pragma warning disable CS8509
-                    var _corner = i switch
-#pragma warning restore CS8509
-                    {
-                        0 => "Bottom-Left",
-                        1 => "Top-Left",
-                        2 => "Top-Right",
-                        3 => "Bottom-Right"
-                    };
-                    
-                    Debug.LogWarning($"Frustum corner {_corner.Bold()} did not intersect at height {_TargetHeight.ToString(CultureInfo.InvariantCulture).Bold()}.");
-                }
-            }
-            
-#if UNITY_EDITOR
-            if (_Visualize)
-            {
-                foreach (var _frustumCorner in _frustumCorners)
-                {
-                    DebugDraw.Sphere(_frustumCorner, 1, Color.red);
-                }
-            }
-#endif
-            return _frustumCorners;
-        }
-        
-        /// <summary>
-        /// Calculates the angle between the mouse cursor and a given world position from the perspective of the camera.
-        /// </summary>
-        /// <param name="_Camera">The Camera used to calculate the angle.</param>
-        /// <param name="_WorldPosition">The world position to which the angle is calculated.</param>
-        /// <returns>The angle between the mouse cursor and the given world position in degrees.</returns>
-        public static float CalculateMouseAngle(this Camera _Camera, Vector3 _WorldPosition)
-        {
-            var _screenPosition = _Camera.WorldToScreenPoint(_WorldPosition);
-            var _direction = Input.mousePosition - _screenPosition;
-            var _mouseAngle = Mathf.Atan2(_direction.y, _direction.x) * Mathf.Rad2Deg;
-
-            return _mouseAngle;
+            var _viewportPoint = _Anchor.GetPivot();
+            return _Camera.ViewportToWorldPoint(new Vector3(_viewportPoint.x, _viewportPoint.y, _Distance));
         }
 
         /// <summary>
-        /// Calculates the <see cref="Screen.width"/> and <see cref="Screen.height"/> of the <see cref="Screen"/> at the given distance from the <see cref="Camera"/>.
+        /// Fills <c>_Points</c> with the 4 corners, or the 4 edge centers, of the frustum rectangle at <c>_Distance</c> in front of <c>_Camera</c>. <br/>
+        /// <i>Corners in the order of <see cref="Camera.CalculateFrustumCorners"/>: lower left, upper left, upper right, lower right.</i> <br/>
+        /// <i>Edge centers in the order: left, upper, right, lower.</i>
         /// </summary>
-        /// <param name="_Camera">The <see cref="Camera"/> to calculate the dimensions of.</param>
-        /// <param name="_DistanceFromCamera">The distance from the <see cref="Camera"/> at which to calculate the <see cref="Screen.width"/> and <see cref="Screen.height"/>.</param>
-        /// <param name="_Visualize">Set to <c>true</c> visualize the frustum corner at the given distance in the scene.</param>
-        /// <returns>A <see cref="Vector2"/> where <see cref="Vector2.x"/> is the <see cref="Screen.width"/> and <see cref="Vector2.y"/> is the <see cref="Screen.height"/>.</returns>
-        public static Vector2 CalculateSize(this Camera _Camera, float _DistanceFromCamera, bool _Visualize = false)
+        /// <param name="_Camera">The <see cref="Camera"/> whose frustum to use.</param>
+        /// <param name="_Distance">The distance in front of <c>_Camera</c>, along its forward axis, in world units.</param>
+        /// <param name="_Points">Receives the 4 world positions; must have a length of at least 4.</param>
+        /// <param name="_EdgeCenters">True to return the centers of the edges, false to return the corners.</param>
+        /// <exception cref="ArgumentException">When <c>_Points</c> is shorter than 4.</exception>
+        public static void GetFrustumPoints(this Camera _Camera, float _Distance, Span<Vector3> _Points, bool _EdgeCenters = false)
         {
-            var _frustumCorners = _Camera.CalculateFrustumPoints(_DistanceFromCamera);
-            var _width = math.distance(_frustumCorners[1], _frustumCorners[2]);
-            var _height = math.distance(_frustumCorners[0], _frustumCorners[1]);
+            if (_Points.Length < 4) throw new ArgumentException("Needs a length of at least 4.", nameof(_Points));
 
-#if UNITY_EDITOR
-            if (_Visualize)
+            for (var i = 0; i < 4; i++)
             {
-                foreach (var _frustumCorner in _frustumCorners)
-                {
-                    DebugDraw.Sphere(_frustumCorner, 1, Color.red);
-                }
+                _Points[i] = _Camera.GetFrustumPoint(GetFrustumAnchor(i, _EdgeCenters), _Distance);
             }
-#endif
-            
-            return new Vector2(_width, _height);
         }
-        
+
         /// <summary>
-        /// Converts a world position to a local position in a given RectTransform using the provided Camera.
+        /// Fills <c>_Points</c> with the points where the rays through the 4 corners, or the 4 edge centers, of the view of <c>_Camera</c> hit the horizontal plane at <c>_Height</c>. <br/>
+        /// <i>Same order as <see cref="GetFrustumPoints"/>. Works for perspective and orthographic cameras.</i>
         /// </summary>
-        /// <param name="_Camera">The Camera to use for the conversion.</param>
-        /// <param name="_Canvas">The Canvas containing the RectTransform for which the local position is calculated.</param>
-        /// <param name="_WorldPosition">The world position to convert to a local position.</param>
-        /// <returns>The local position within the specified RectTransform corresponding to the world position.</returns>
-        public static Vector2 WorldPointToLocalPointInRectangle(this Camera _Camera, Canvas _Canvas, Vector3 _WorldPosition)
+        /// <param name="_Camera">The <see cref="Camera"/> whose view to use.</param>
+        /// <param name="_Height">The world y-position of the plane.</param>
+        /// <param name="_Points">Receives the 4 world positions; must have a length of at least 4. Left incomplete on failure.</param>
+        /// <param name="_EdgeCenters">True to use the centers of the edges, false to use the corners.</param>
+        /// <returns>True if all 4 rays hit the plane, false if one is parallel to it or points away from it, e.g. a corner above the horizon.</returns>
+        /// <exception cref="ArgumentException">When <c>_Points</c> is shorter than 4.</exception>
+        public static bool TryGetFrustumPointsAtHeight(this Camera _Camera, float _Height, Span<Vector3> _Points, bool _EdgeCenters = false)
         {
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(_Canvas.transform as RectTransform, _Camera.WorldToScreenPoint(_WorldPosition), _Canvas.worldCamera, out var _localPoint);
-            return _localPoint;
+            if (_Points.Length < 4) throw new ArgumentException("Needs a length of at least 4.", nameof(_Points));
+
+            var _plane = new Plane(Vector3.up, new Vector3(0f, _Height, 0f));
+
+            for (var i = 0; i < 4; i++)
+            {
+                var _viewportPoint = GetFrustumAnchor(i, _EdgeCenters).GetPivot();
+                var _ray = _Camera.ViewportPointToRay(_viewportPoint);
+
+                if (!_plane.Raycast(_ray, out var _enter))
+                {
+                    return false;
+                }
+
+                _Points[i] = _ray.GetPoint(_enter);
+            }
+
+            return true;
         }
+
+        /// <summary>
+        /// Returns the screen-space angle of the line from where <c>_WorldPosition</c> appears on screen to <c>_ScreenPoint</c>, e.g. to aim at the cursor. <br/>
+        /// <i>Pass the cursor position of the input system you use, e.g. <c>Mouse.current.position.ReadValue()</c>.</i> <br/>
+        /// <b>A <c>_WorldPosition</c> behind <c>_Camera</c> appears mirrored, so the angle is mirrored too.</b>
+        /// </summary>
+        /// <param name="_Camera">The <see cref="Camera"/> that sees <c>_WorldPosition</c>.</param>
+        /// <param name="_WorldPosition">The world position the line starts at.</param>
+        /// <param name="_ScreenPoint">The screen point the line ends at, in pixels.</param>
+        /// <returns>The angle in degrees, counter-clockwise from the screen's right, in <c>[-180, 180]</c>.</returns>
+        public static float ScreenAngleTo(this Camera _Camera, Vector3 _WorldPosition, Vector2 _ScreenPoint)
+        {
+            var _direction = _ScreenPoint - (Vector2)_Camera.WorldToScreenPoint(_WorldPosition);
+            return Mathf.Atan2(_direction.y, _direction.x) * Mathf.Rad2Deg;
+        }
+
+        /// <summary>
+        /// Returns the world-space width and height of the frustum rectangle at <c>_Distance</c> in front of <c>_Camera</c>. <br/>
+        /// <i>Correct for physical cameras too, whatever their gate fit and lens shift.</i>
+        /// </summary>
+        /// <param name="_Camera">The <see cref="Camera"/> whose frustum to use.</param>
+        /// <param name="_Distance">The distance in front of <c>_Camera</c>, along its forward axis, in world units; ignored by orthographic cameras.</param>
+        /// <returns>The width in <see cref="Vector2.x"/> and the height in <see cref="Vector2.y"/>, in world units.</returns>
+        public static Vector2 GetFrustumSize(this Camera _Camera, float _Distance)
+        {
+            // From the projection matrix, not fieldOfView and aspect: those don't describe the frustum of a physical camera with gate fit None, Horizontal or Fill.
+            var _projection = _Camera.projectionMatrix;
+            var _scale = _Camera.orthographic ? 2f : 2f * _Distance;
+
+            return new Vector2(_scale / _projection.m00, _scale / _projection.m11);
+        }
+
+        /// <summary>
+        /// Returns the <see cref="TextAnchor"/> of a frustum point by its index in <see cref="GetFrustumPoints"/>.
+        /// </summary>
+        /// <param name="_Index">The index, <c>0</c> to <c>3</c>.</param>
+        /// <param name="_EdgeCenters">True for the edge centers, false for the corners.</param>
+        /// <returns>The <see cref="TextAnchor"/> at <c>_Index</c>.</returns>
+        private static TextAnchor GetFrustumAnchor(int _Index, bool _EdgeCenters) => _Index switch
+        {
+            0 => _EdgeCenters ? TextAnchor.MiddleLeft : TextAnchor.LowerLeft,
+            1 => _EdgeCenters ? TextAnchor.UpperCenter : TextAnchor.UpperLeft,
+            2 => _EdgeCenters ? TextAnchor.MiddleRight : TextAnchor.UpperRight,
+            _ => _EdgeCenters ? TextAnchor.LowerCenter : TextAnchor.LowerRight
+        };
         #endregion
     }
 }
