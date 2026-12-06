@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 
 [assembly: InternalsVisibleTo("MomSesImSpcl.Utilities.Editor")]
-[assembly: InternalsVisibleTo("MomSesImSpcl.Utilities.Odin")]
 [assembly: InternalsVisibleTo("MomSesImSpcl.Utilities.Odin.Editor")]
 [assembly: InternalsVisibleTo("MomSesImSpcl.Utilities.Tests.Editor")]
 

@@ -1,97 +1,133 @@
 using System;
 using System.Collections.Generic;
-using UnityEditor;
 using UnityEngine;
 
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// SerializedKeyValuePair is a serializable struct that represents a key/value pair, specifically designed to be used with Unity's serialization system.
-    /// It uses Odin Inspector attributes for better editor integration and customization.
+    /// A key and a value that Unity can serialize, unlike <see cref="KeyValuePair{TKey,TValue}"/>. <br/>
+    /// <i>Converts to and from <see cref="KeyValuePair{TKey,TValue}"/> implicitly.</i>
     /// </summary>
-    /// <typeparam name="K">The type of the key.</typeparam>
-    /// <typeparam name="V">The type of the value.</typeparam>
+    /// <typeparam name="TKey">The type of the key.</typeparam>
+    /// <typeparam name="TValue">The type of the value.</typeparam>
     [Serializable]
-    public struct SerializedKeyValuePair<K,V>
+    public struct SerializedKeyValuePair<TKey, TValue> : IEquatable<SerializedKeyValuePair<TKey, TValue>>
     {
-        #region Inspector Fields
-        [Tooltip("Represents the key in a serialized key/value pair.")]
-        [SerializeField] private K key;
-        [Tooltip("Represents the value in a serialized key/value pair.")]
-        [SerializeField] private V value;
-        #endregion
-        
-#if UNITY_EDITOR
         #region Constants
         /// <summary>
-        /// Refactor resistant name for <see cref="key"/>. <br/>
-        /// <i>For custom <see cref="PropertyDrawer"/>.</i>
+        /// The serialized name of <see cref="Key"/>, for <c>SerializedProperty.FindPropertyRelative</c>.
         /// </summary>
         public const string KEY = nameof(key);
         /// <summary>
-        /// Refactor resistant name for <see cref="value"/>. <br/>
-        /// <i>For custom <see cref="PropertyDrawer"/>.</i>
+        /// The serialized name of <see cref="Value"/>, for <c>SerializedProperty.FindPropertyRelative</c>.
         /// </summary>
         public const string VALUE = nameof(value);
-        #endregion 
-#endif
+        #endregion
+
+        #region Inspector Fields
+        [Tooltip("The key.")]
+        [SerializeField] private TKey key;
+        [Tooltip("The value.")]
+        [SerializeField] private TValue value;
+        #endregion
+
         #region Properties
         /// <summary>
-        /// <see cref="key"/>.
+        /// The key.
         /// </summary>
-        public K Key { get => this.key; set => this.key = value; }
+        public TKey Key { get => this.key; set => this.key = value; }
         /// <summary>
-        /// <see cref="value"/>.
+        /// The value.
         /// </summary>
-        public V Value { get => this.value; set => this.value = value; }
+        public TValue Value { get => this.value; set => this.value = value; }
         #endregion
-        
-        #region Operators
-        /// <summary>
-        /// Implicitly creates a new <see cref="SerializedKeyValuePair{K,V}"/> from the given <see cref="KeyValuePair{TKey,TValue}"/>.
-        /// </summary>
-        /// <param name="_KeyValuePair">The <see cref="KeyValuePair{TKey,TValue}"/> to create a <see cref="SerializedKeyValuePair{K,V}"/> from.</param>
-        /// <returns>A new <see cref="SerializedKeyValuePair{K,V}"/> with the value of the given <see cref="KeyValuePair{TKey,TValue}"/>.</returns>
-        public static implicit operator SerializedKeyValuePair<K,V>(KeyValuePair<K,V> _KeyValuePair)
-        {
-            return new SerializedKeyValuePair<K,V>(_KeyValuePair.Key, _KeyValuePair.Value);
-        }
-        #endregion
-        
+
         #region Constructors
         /// <summary>
-        /// Creates a new <see cref="SerializedKeyValuePair{K,V}"/> from the given <c>_Key</c> and <c>_Value</c>.
+        /// Creates a pair of <c>_Key</c> and <c>_Value</c>.
         /// </summary>
-        /// <param name="_Key"><see cref="key"/>.</param>
-        /// <param name="_Value"><see cref="value"/>.</param>
-        public SerializedKeyValuePair(K _Key, V _Value)
+        /// <param name="_Key">The key.</param>
+        /// <param name="_Value">The value.</param>
+        public SerializedKeyValuePair(TKey _Key, TValue _Value)
         {
             this.key = _Key;
             this.value = _Value;
         }
+        #endregion
+
+        #region Operators
+        /// <summary>
+        /// Converts a <see cref="KeyValuePair{TKey,TValue}"/>.
+        /// </summary>
+        /// <param name="_Pair">The pair to convert.</param>
+        /// <returns>The <see cref="SerializedKeyValuePair{TKey,TValue}"/>.</returns>
+        public static implicit operator SerializedKeyValuePair<TKey, TValue>(KeyValuePair<TKey, TValue> _Pair) => new(_Pair.Key, _Pair.Value);
 
         /// <summary>
-        /// Creates a new <see cref="SerializedKeyValuePair{K,V}"/> from the given <see cref="KeyValuePair{TKey,TValue}"/>.
+        /// Converts to a <see cref="KeyValuePair{TKey,TValue}"/>.
         /// </summary>
-        /// <param name="_KeyValuePair"><see cref="KeyValuePair{TKey,TValue}"/>.</param>
-        public SerializedKeyValuePair(KeyValuePair<K,V> _KeyValuePair)
-        {
-            this.key = _KeyValuePair.Key;
-            this.value = _KeyValuePair.Value;
-        }
-        
+        /// <param name="_Pair">The pair to convert.</param>
+        /// <returns>The <see cref="KeyValuePair{TKey,TValue}"/>.</returns>
+        public static implicit operator KeyValuePair<TKey, TValue>(SerializedKeyValuePair<TKey, TValue> _Pair) => new(_Pair.key, _Pair.value);
+
+        /// <summary>
+        /// Checks if two pairs have equal keys and values, by <see cref="EqualityComparer{T}.Default"/>.
+        /// </summary>
+        /// <param name="_Left">The first pair.</param>
+        /// <param name="_Right">The second pair.</param>
+        /// <returns>True if both keys and both values are equal, false otherwise.</returns>
+        public static bool operator ==(SerializedKeyValuePair<TKey, TValue> _Left, SerializedKeyValuePair<TKey, TValue> _Right) => _Left.Equals(_Right);
+
+        /// <summary>
+        /// Checks if two pairs differ in key or value.
+        /// </summary>
+        /// <param name="_Left">The first pair.</param>
+        /// <param name="_Right">The second pair.</param>
+        /// <returns>True if the keys or the values differ, false otherwise.</returns>
+        public static bool operator !=(SerializedKeyValuePair<TKey, TValue> _Left, SerializedKeyValuePair<TKey, TValue> _Right) => !_Left.Equals(_Right);
         #endregion
-        
+
         #region Methods
         /// <summary>
-        /// Deconstructor for <see cref="SerializedKeyValuePair{K,V}"/>.
+        /// Checks if <c>_Other</c> has an equal key and value, by <see cref="EqualityComparer{T}.Default"/>.
         /// </summary>
-        /// <param name="_Key"><see cref="Key"/>.</param>
-        /// <param name="_Value"><see cref="Value"/>.</param>
-        public void Deconstruct(out K _Key, out V _Value)
+        /// <param name="_Other">The pair to compare with.</param>
+        /// <returns>True if both keys and both values are equal, false otherwise.</returns>
+        public bool Equals(SerializedKeyValuePair<TKey, TValue> _Other)
+        {
+            return EqualityComparer<TKey>.Default.Equals(this.key, _Other.key) && EqualityComparer<TValue>.Default.Equals(this.value, _Other.value);
+        }
+
+        /// <inheritdoc/>
+        public override bool Equals(object _Object)
+        {
+            return _Object is SerializedKeyValuePair<TKey, TValue> _other && this.Equals(_other);
+        }
+
+        /// <inheritdoc/>
+        public override int GetHashCode()
+        {
+            return HashCode.Combine(this.key, this.value);
+        }
+
+        /// <summary>
+        /// Deconstructs the pair, e.g. <c>var (_key, _value) = pair;</c>.
+        /// </summary>
+        /// <param name="_Key">The key.</param>
+        /// <param name="_Value">The value.</param>
+        public void Deconstruct(out TKey _Key, out TValue _Value)
         {
             _Key = this.key;
             _Value = this.value;
+        }
+
+        /// <summary>
+        /// Formats the pair like <see cref="KeyValuePair{TKey,TValue}"/>.
+        /// </summary>
+        /// <returns>E.g. <c>[key, value]</c>.</returns>
+        public override string ToString()
+        {
+            return $"[{this.key}, {this.value}]";
         }
         #endregion
     }
