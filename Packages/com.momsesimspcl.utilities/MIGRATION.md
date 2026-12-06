@@ -72,8 +72,8 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 
 | v4 | v5 |
 |---|---|
-| `SelectableEntry<V>`, `SelectableEntries<V>`, `ReadonlySelectableEntry<V>`, `ReadonlySelectableEntries<V>` | Assembly `MomSesImSpcl.Utilities.Odin` (same namespace, `MomSesImSpcl.Utilities`). |
-| `ProgressBar`, `ChildLabelDrawer`, `SerializedTupleDrawer<T>`, `ReadonlySelectableEntryDrawer` | Assembly `MomSesImSpcl.Utilities.Odin.Editor`. |
+| `SelectableEntry<V>`, `SelectableEntries<V>`, `ReadonlySelectableEntry<V>`, `ReadonlySelectableEntries<V>` | Replaced by `SelectableList<T>` (group D). |
+| `ProgressBar`, `ChildLabelDrawer` | Assembly `MomSesImSpcl.Utilities.Odin.Editor`. `SerializedTupleDrawer<T>` and `ReadonlySelectableEntryDrawer` are replaced by plain drawers (group D). |
 | `ChildLabelAttribute`, `TupleLabelsAttribute` | Now compiled without Odin too. |
 | `RuntimeInitializeOnLoadOrder.txt` | `Documentation~/RuntimeInitializeOnLoadOrder.md` (to be fact-checked). |
 
@@ -95,7 +95,7 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 | `ColorExtensions` | `BlendColors(Color, string, float)` | `BlendColors(Color, Color, float)` |
 | `ICollectionExtensions` | `LastIndex` | `Count - 1` |
 | `IDictionaryExtensions` | `Flatten` (both overloads) | `dict.Values.SelectMany(...)` |
-| `IEnumerableExtensions` | `FindIndexParallel` (returned 0 for "no match"), `ToSerializedDictionary` | A loop; `new SerializedDictionary<K,V>(enumerable.ToDictionary(...))`. |
+| `IEnumerableExtensions` | `FindIndexParallel` (returned 0 for "no match"), `ToSerializedDictionary` | A loop; `enumerable.ToDictionary(...)` in a `[SerializeField] Dictionary<K,V>` (group D). |
 | `IListExtensions` | `Populate` | `ICollectionExtensions.Populate` |
 | `StringExtensions` | `RemoveString`, `ToURLString` | `string.Replace(value, string.Empty, comparison)`, `Uri.EscapeDataString`. |
 | `UriExtensions` (type removed) | `ToHyperLink` | `uri.OriginalString.ToHyperlink(...)` |
@@ -104,8 +104,8 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 | `ExceptionExtensions` | `CustomMessage` | Throw a new exception with the original as `innerException`. |
 | `RectTransformExtensions`, `TransformExtensions` | `ToWorld(Func<...>)` | `transform.TransformPoint(...)` |
 | `TransformExtensions` | `GetPointAtDistance`, `Rotation2D`, `LocalRotation2D` | `t.position + t.forward * d`; `Quaternion.Euler`. |
-| `ArrayPoolSlice<T>` | Implicit conversions to `int` and `T[]` | `.Size`, `.Array` |
-| `Float4Parameter` | Implicit conversions to `Vector2/3/4`, `Quaternion`, `bool` | The fields. |
+| `ArrayPoolSlice<T>` | Implicit conversions to `int` and `T[]` | `.Length`, `.Array` of `PooledArray<T>` (group D). |
+| `Float4Parameter` | Implicit conversions to `Vector2/3/4`, `Quaternion`, `bool` | `Optional<Vector4>` (group D). |
 | `SerializedKeyValuePair<K,V>` | Copy constructor | Structs copy by assignment. |
 | `FPSCounter` | Implicit conversions to `float`, `int`, `uint`, `string` | `FloatFPS()`, `IntFPS()`, `ToString()` (the conversions copied the struct and lost the smoothing state). |
 | `Math` | `CeilAbsolute` | `Mathf.Ceil(Mathf.Abs(x))` |
@@ -115,7 +115,7 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 
 ## Behaviour changes *(PR 1)*
 
-- Odin-only inspector attributes (`ReadOnly`, `FoldoutGroup`, `HideLabel`, `InlineProperty`, `ShowIf`, …) were removed from shared types (AngleFinder, Letterbox, Position/RotationViewer, Float4Parameter, HDRColor, InterfaceReference, ReferenceType, SerializedKeyValuePair, SerializedTuple, WeightedShuffleBag). Plain `PropertyDrawer`s replace them in the group PRs. Until then `SerializedTuple` item labels from `[TupleLabels]` are not shown.
+- Odin-only inspector attributes (`ReadOnly`, `FoldoutGroup`, `HideLabel`, `InlineProperty`, `ShowIf`, …) were removed from shared types (AngleFinder, Letterbox, Position/RotationViewer, Float4Parameter, HDRColor, InterfaceReference, ReferenceType, SerializedKeyValuePair, SerializedTuple, WeightedShuffleBag). Plain `PropertyDrawer`s replace them in the group PRs. `[TupleLabels]` is drawn again since group D.
 - `CameraExtensions.CalculateFrustumPoints` returns a new `Vector3[4]` instead of an array from the removed pool.
 - `Filename.EscapeFilename` no longer throws `NullReferenceException` (the v4 pool it used was never created).
 
@@ -441,3 +441,62 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 - `StateNameToHash` called `HasState` with layer `-1` before checking the layer (it returns false, so an unknown layer was reported as an unknown state).
 - `MaterialExtensions` used `HasProperty`, true for a property of any type, so reading a float property as `int` succeeded with a wrong value.
 - `RectTransform.WorldCorner` rents no array any more.
+
+## Data types *(group D PR)*
+
+### Replaced
+
+| v4 | v5 | Data |
+|---|---|---|
+| `SerializedDictionary<K,V>` | `Dictionary<K,V>` with `[SerializeField]`, serialized by Unity 6.6 itself. | Doesn't load by itself; see *Migrating SerializedDictionary data*. |
+| `Float4Parameter` | `Optional<Vector4>`: `value` + `hasValue`, `Value` throws when unset, `TryGetValue`, `GetValueOrDefault`, implicit from `T`. Works for any `T`. | Change the field type: v4 data loads (`value` has the former name `vector4`, verified with an asset). The `Vector2`/`Vector3`/`Quaternion` constructors are gone: convert to `Vector4` first. |
+| `SerializedTuple<T>` | `SerializedTuple<T1, T2>`: write `SerializedTuple<byte, byte>` for `SerializedTuple<byte>`. Converts to and from `(T1, T2)`. | Change the field type: `item1`/`item2` keep their names. |
+| `SelectableEntry<V>`, `SelectableEntries<V>`, `ReadonlySelectableEntry<V>`, `ReadonlySelectableEntries<V>` (Odin only) | `SelectableList<T>`, without Odin: `Add`, `Clear`, `SetSelected`, `SetAllSelected`, `Select(values)`, `Populate(values)` (keeps the selection), `GetSelected(List<T>)`, an indexer of `Entry` (`Selected`, `Value`). `new SelectableList<T>(true)` or `ReadOnly = true` replaces the `Readonly…` types. | Doesn't load: select the entries again. |
+| `ArrayPoolSlice<T>` | `PooledArray<T>`: `PooledArray<T>.Rent(length, clearOnReturn)`, `Length` (was `Size`), `IsEmpty` (was `Any()`), `AsSpan()` (was `GetSlice()`; slice the span for `GetSlice(start, length)`), `ref` indexer bounded by `Length`. | — |
+| `HDRColor` | `[ColorUsage(true, true)] Color` | — |
+| `NullableReferenceType<T>` | `System.Runtime.CompilerServices.StrongBox<T?>` | — |
+| Drawers `SerializedTupleDrawer<T>` (Odin), `ReadonlySelectableEntryDrawer` | `TupleLabelsDrawer`, `SelectableListDrawer` (plain `PropertyDrawer`s); new `OptionalDrawer`. The assembly `MomSesImSpcl.Utilities.Odin` is gone. | — |
+
+### Migrating SerializedDictionary data
+
+Unity 6.6 stores a `Dictionary` field as a list of `key`/`value` rows. v4 stored `field: list: [key, value]`, one level deeper, so a `Dictionary` field of the same name loads empty (verified). Copy the data once, in the editor, while the old data is still in your assets:
+
+1. Declare the v4 layout next to your code. Any names work; the field names `list`, `key` and `value` must stay:
+   ```csharp
+   [Serializable] public sealed class LegacyDictionary<TKey, TValue> { public List<LegacyPair<TKey, TValue>> list = new(); }
+   [Serializable] public struct LegacyPair<TKey, TValue> { public TKey key; public TValue value; }
+   ```
+2. Change the field type and add a legacy field that reads the old data under the old name:
+   ```csharp
+   [SerializeField] private Dictionary<string, int> prices = new();
+   [SerializeField, FormerlySerializedAs("prices")] private LegacyDictionary<string, int> oldPrices = new();
+   ```
+3. Run an editor script that, for each asset, copies `oldPrices.list` into `prices` (`TryAdd` keeps the first row of a duplicate key, as v4 did), clears `oldPrices.list`, and saves: ScriptableObjects, then prefabs (base and nested prefabs before their variants and instances; call `PrefabUtility.RecordPrefabInstancePropertyModifications` for instances), then scenes. Do it in an editor script, not in `OnAfterDeserialize`. This is the order of Unity's own migration guide.
+4. Check the data in the Inspector, then delete `oldPrices` and the legacy types.
+
+`Tests/Editor/DataTests.cs` (`NativeDictionary_MigratesV4Data`) runs these steps on an asset. A custom comparer passed to a v4 constructor was lost on load already; with a native field, create it in `OnAfterDeserialize` from a `[NonSerialized]` copy if you need one.
+
+What Unity 6.6's built-in dictionary doesn't support (per its manual): interface or abstract keys and values (except `UnityEngine.Object` types), collection keys other than `string`, a dictionary directly inside another collection, `[SerializeReference]` on the field, editing several objects at once, and search in the Inspector. Prefab overrides are stored by index. Duplicate and `null` keys stay in the Inspector with a warning, and only the first one is used.
+
+Verified here: assets, `JsonUtility` (`{"prices":[{"key":"sword","value":5}]}`), and Windows player builds with Mono and IL2CPP (`Dictionary<string, int>`, `<int, Vector3>` and `<string, GameObject>` load from a scene; `JsonUtility` round-trips at runtime).
+
+### Changed
+
+| Type | v4 | v5 |
+|---|---|---|
+| `ObservableDictionary<K,V>` | `OnItemAdded(K, V)`, `OnItemRemoved(K)`, `OnItemUpdated(K, V)` | `ItemAdded(TKey, TValue)`, `ItemRemoved(TKey, TValue)` (with the removed value), `ItemUpdated(TKey, TValue)` only when the value changes (`EqualityComparer<TValue>.Default`), new `Cleared`. Constructors take a capacity and a comparer. `Keys`, `Values` and `foreach` don't allocate. |
+| `InterfaceReference<T>` | `T : any`; field `interfaceReference` | `T : class`; field `target` (v4 assets load through `FormerlySerializedAs`, verified with an asset; `JsonUtility` doesn't read the old name). `Interface` is `null` for a destroyed target. New constructors. |
+| `ReferenceType<T>` | Implicit conversion to `T` | Explicit: `(T)reference` or `.Value`. |
+| `SerializedKeyValuePair<K,V>` | — | Converts to and from `KeyValuePair` implicitly; `==`, `Equals`, `GetHashCode`, `ToString` like `KeyValuePair`. `KEY`/`VALUE` hold the serialized names. Still used by `WeightedShuffleBag`. |
+| `ArrayBackedList<T>` | `IEnumerator<T>` | A struct enumerator that throws when the list changes during `foreach`; also `IReadOnlyList<T>`. |
+| `ShuffleBag<T>(success, failure, chance)` | Chance rounded to 1/100 (banker's rounding) | Rounded to `1 / resolution` (new parameter, default 1000) half away from zero; a chance above 0 keeps at least one success and below 1 at least one failure. `NaN` and a resolution below 2 throw. `BinaryDraw` takes the resolution too. Weights are still reduced by their greatest common divisor (0.5 is a bag of 2). |
+| `WeightedShuffleBag<T>` | Serialized the remaining draws; deleted outcomes with weight ≤ 0 on load; a new `System.Random` per refill | Serializes only the outcomes: after a load (domain reload, Inspector edit) the next `Draw` starts a new cycle. Outcomes with weight ≤ 0 stay, are never drawn, and log a warning at each refill. Shuffles with `SharedRandom`, or with `Draw(ref Unity.Mathematics.Random)` for a reproducible sequence. `Remove` no longer allocates. |
+
+### Fixed
+
+- `ArrayBackedList` checked indices against the capacity, not `Count`, so it returned or overwrote unused slots; it lost its count when Unity serialized it.
+- `ObservableDictionary.Clear` always threw; `Remove(KeyValuePair)` removed the key whatever its value.
+- `InterfaceReference` converted to `true` and returned the object after its target was destroyed.
+- `SerializedTuple.ToString` threw on a `null` item; `SerializedTuple` and `ReadonlySelectableEntry` had `using UnityEditor;` in runtime code, a compile error in player builds.
+- `ShuffleBag` with a chance below 0.005 never succeeded, above 0.995 never failed, and `NaN` passed the range check.
+- `WeightedShuffleBag`: adding a row in the Inspector (weight 0) deleted it; Inspector edits weren't applied until the bag was empty.
