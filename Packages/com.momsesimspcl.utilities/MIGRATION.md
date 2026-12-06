@@ -1,6 +1,6 @@
 # Migrating from v4 to v5
 
-v5 turns the library into the UPM package `com.momsesimspcl.utilities` with no third-party dependencies. This file lists every removed, replaced or renamed API. Sections marked *(PR 1)* come from the restructure, the others from the group pull requests that reworked one area each.
+v5 turns the library into the UPM package `com.momsesimspcl.utilities` with no required third-party dependencies. This file lists every removed, replaced or renamed API. Sections marked *(PR 1)* come from the restructure, the others from the group pull requests that reworked one area each.
 
 ## Summary
 
@@ -26,7 +26,7 @@ Upgrade in this order:
 | Unity object extensions (`Transform`, `Camera`, `GameObject`, UI, …) | Group C |
 | Components and editor | Group F |
 | Data types | Group D |
-| Third-party integrations (Netcode for GameObjects, FMOD) | Group G |
+| Third-party integrations (Netcode for GameObjects, FMOD) and what replaced the other plugin helpers | Group G |
 
 ## Installation *(PR 1)*
 
@@ -62,7 +62,7 @@ v4's `Math` and `Console` clashed with `System.Math` and `System.Console`; they 
 | `TweenExtensions`, `CameraShake`, `LightFlicker` | DOTween |
 | `UniTaskExtensions` | UniTask |
 | `ValueEnumerableExtensions` | ZLinq |
-| `ObscuredIntExtensions`, ObscuredXxx support in `AsEnumDrawer` | Anti-Cheat Toolkit |
+| `ObscuredIntExtensions`, ObscuredXxx support in `AsEnumDrawer` | Anti-Cheat Toolkit. The drawer supports ObscuredXxx fields again since group G, without ACTk code (*Third-party integrations*). |
 | `RpcTargetExtensions` | Netcode for GameObjects. Back since group G (*Third-party integrations*). |
 | `PlatformDetector.Platform.SteamDeck` and its detection | Steamworks.NET |
 | `RuntimeCodeExecutor`, `ICodeGenerator`, the bundled Roslyn, `System.Collections.Immutable`, `System.Reflection.Metadata` and `System.Runtime.CompilerServices.Unsafe` DLLs | Roslyn |
@@ -398,7 +398,7 @@ v4's `Math` and `Console` clashed with `System.Math` and `System.Console`; they 
 - `MathFx.Bounce` used 6.28 for 2π.
 - `Draw.Circle` never drew the segment from 0° to 1°; `Draw.Sphere` overshot the poles.
 - `FPSCounter` advanced the average on every read, so reading twice per frame counted that frame twice; it started from a frame time of 0, so the first frames read up to ten times too high; the smoothing depended on the frame rate. `Update` now weights each frame by its duration (time constant `smoothingSeconds`, default 0.5 s) and the first frame sets the average. The `FPS` component sets its text only when the rounded value changes.
-- `PlatformDetector`: the editor reported the build target's platform; the WebGL branch imported `IsMobileDevice` from a `.jslib` the package doesn't ship (link error).
+- `PlatformDetector`: the editor reported the build target's platform; the WebGL branch imported `IsMobileDevice`, but v4's `PlatformDetector.jslib` exports `IsHandheldDevice` (link error).
 - `PlayerLoopHelper.AddStaticLoop` searched only the top-level phases.
 - `Filename.EscapeFilename` didn't escape `$`, so `a$41$b` came back from `UnescapeFilename` as `aAb`; `UnescapeFilename` threw `FormatException` on names such as `$name$.txt`.
 - `UnityLogger` opened its file without truncating, so a shorter log kept the tail of the previous one; it never unsubscribed, so with domain reload off every Play wrote each message once more and the old subscription hit the closed file; a failing write logged an exception, which it tried to write again, without end. Now a failed write stops the logger first, then reports the error once.
@@ -581,6 +581,28 @@ Each integration is its own assembly that compiles only when its plugin is insta
 ### Changed
 
 - `NotServerAndSender` has no `out ulong[]` and no pool-logging parameters: `RpcTarget.Not` copies the ids, so there is no array to return. It excludes `NetworkManager.ServerClientId` instead of a hard-coded `0`. The result is still a `RpcTargetUse.Temp` target: pass it to the RPC right away, never store or dispose it.
+
+### Not brought back
+
+Group G kept only what the plugins don't do themselves. For the rest:
+
+| v4 | Plugin | Use instead |
+|---|---|---|
+| `TweenExtensions.OnFinish` | DOTween | `tween.OnKill(action)` or `tween.onKill += action`: with auto-kill (the default) it runs once when the tween completes or is killed. v4 ran the action twice on completion. |
+| `TweenExtensions.OnCompleteAdd` | DOTween | `tween.onComplete += action`. |
+| `CameraShake`, `LightFlicker` | DOTween | `Camera.DOShakePosition` or Cinemachine Impulse; a looping `Light.DOIntensity` tween. |
+| `InputActionEventDataExtensions.HorizontalDirection`/`VerticalDirection` | Rewired | Compare the sign of `GetAxis()` yourself (v4 mapped 0 to Left/Down). |
+| `CustomRewiredStandaloneInputModule` and its editor | Rewired | Rewired's `RewiredStandaloneInputModule`; uGUI's automatic navigation already skips non-interactable Selectables. |
+| `ObscuredIntExtensions.AsEnum` | Anti-Cheat Toolkit | `((int)obscuredValue).AsEnum<T>()`. |
+| ObscuredXxx in `AsEnumDrawer` behind `ACTK_IS_HERE` | Anti-Cheat Toolkit | Back without a define: `[AsEnum]` works on any struct field with `implicit` or `explicit` operators to and from an integer type, which every ObscuredXxx integer type has. |
+| `PlatformDetector.Platform.SteamDeck` | Steamworks.NET | `SteamUtils.IsRunningOnSteamHardware() == ESteamHardwareType.k_ESteamHardwareTypeSteamDeck`, after Steam is initialized (Steamworks.NET 2025.165.0 removed `IsSteamRunningOnSteamDeck`). It also works for Windows builds under Proton, which v4's Linux-only check missed. |
+| `UniTaskExtensions.GetResult` | UniTask | `await`; or `GetAwaiter().GetResult()` once `Status.IsCompleted()`. `ObjectPoolExtensions.PreloadAsync` returns `Awaitable`: call `.AsUniTask()` on it. |
+| `ValueEnumerableExtensions.ToArrayPoolSlice` | ZLinq | ZLinq's `ToArrayPool()`, which returns a disposable `PooledArray<T>`. |
+| `VR_BUILD` and `InputSource.VR` | — | `UnityEngine.XR.XRSettings.isDeviceActive`. |
+| `RuntimeCodeExecutor` and the bundled Roslyn DLLs | Roslyn | Not supported: it needs Mono and pins Roslyn to 4.13 on Unity 6.6. Use your IDE's immediate window while debugging. |
+| `Title`, `RegexTester`, `Rotator`, `Test`, `SerializedSingletonMonoBehaviour<T>` | Odin Inspector | Odin's `[Title]` or Unity's `[Header]`; the rest was test or demo code. |
+
+Odin Inspector adds `ODIN_INSPECTOR` to the Player Settings itself, and the define stays after Odin is removed. `MomSesImSpcl.Utilities.Odin.Editor` then fails to compile: remove `ODIN_INSPECTOR` (and `ODIN_INSPECTOR_3`, …) from *Scripting Define Symbols* together with Odin. The same goes for `FMOD` with a folder install of FMOD.
 
 ### Not brought back (FMOD)
 

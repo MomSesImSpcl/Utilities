@@ -71,6 +71,36 @@ namespace MomSesImSpcl.Utilities.Tests
         }
 
         /// <summary>
+        /// <see cref="AsEnumDrawer"/> draws a struct that converts to and from an integer (like ACTk's <c>ObscuredInt</c>) through its operators, and rejects a struct without them.
+        /// </summary>
+        [Test]
+        public void AsEnumDrawer_ConvertsStructs()
+        {
+            var _holder = ScriptableObject.CreateInstance<EnumHolder>();
+
+            try
+            {
+                using var _serializedObject = new SerializedObject(_holder);
+                var _obscured = _serializedObject.FindProperty(nameof(EnumHolder.obscuredField));
+
+                Assert.IsNull(AsEnumDrawer.GetError(_obscured, typeof(SignedEnum)));
+                Assert.IsNotNull(AsEnumDrawer.GetError(_serializedObject.FindProperty(nameof(EnumHolder.plainField)), typeof(SignedEnum)));
+
+                AsEnumDrawer.SetValue(_obscured, SignedEnum.Negative);
+                _serializedObject.ApplyModifiedPropertiesWithoutUndo();
+
+                Assert.AreEqual(-3, (int)_holder.obscuredField);
+                Assert.AreNotEqual(-3, _holder.obscuredField.hidden, "The struct stores the value encoded, so the drawer must go through the operators.");
+                _serializedObject.Update();
+                Assert.AreEqual(SignedEnum.Negative, AsEnumDrawer.GetValue(_obscured, typeof(SignedEnum)));
+            }
+            finally
+            {
+                Object.DestroyImmediate(_holder);
+            }
+        }
+
+        /// <summary>
         /// <see cref="ProgressBar"/> clamps to its maximum and shows the remaining time until the last step (v4 never showed it).
         /// </summary>
         [Test]
@@ -129,6 +159,51 @@ namespace MomSesImSpcl.Utilities.Tests
             /// A field that can't be drawn as an enum.
             /// </summary>
             public float floatField;
+            /// <summary>
+            /// A struct that stores its value encoded and converts to and from <see cref="int"/>.
+            /// </summary>
+            public ObscuredLike obscuredField;
+            /// <summary>
+            /// A struct without integer operators.
+            /// </summary>
+            public PlainStruct plainField;
+        }
+
+        /// <summary>
+        /// Stands in for ACTk's <c>ObscuredInt</c>: serialized fields that differ from the value, and implicit operators to and from <see cref="int"/>.
+        /// </summary>
+        [Serializable]
+        internal struct ObscuredLike
+        {
+            /// <summary>
+            /// The encoded value.
+            /// </summary>
+            public int hidden;
+            /// <summary>
+            /// The key the value is encoded with.
+            /// </summary>
+            public int key;
+
+            /// <summary>
+            /// Decodes the value.
+            /// </summary>
+            public static implicit operator int(ObscuredLike _Value) => _Value.hidden ^ _Value.key;
+            /// <summary>
+            /// Encodes the value.
+            /// </summary>
+            public static implicit operator ObscuredLike(int _Value) => new() { key = 0x5A5A, hidden = _Value ^ 0x5A5A };
+        }
+
+        /// <summary>
+        /// A struct without integer operators.
+        /// </summary>
+        [Serializable]
+        internal struct PlainStruct
+        {
+            /// <summary>
+            /// A value.
+            /// </summary>
+            public int value;
         }
         #endregion
     }
