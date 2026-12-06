@@ -2,8 +2,7 @@
     "name": "MomSesImSpcl.Utilities.Odin.Editor",
     "rootNamespace": "MomSesImSpcl.Utilities.Editor",
     "references": [
-        "MomSesImSpcl.Utilities",
-        "MomSesImSpcl.Utilities.Odin"
+        "MomSesImSpcl.Utilities"
     ],
     "includePlatforms": [
         "Editor"

@@ -367,9 +367,67 @@ namespace MomSesImSpcl.Utilities.Tests
                 AssetDatabase.DeleteAsset(PATH);
             }
         }
+
+        /// <summary>
+        /// <see cref="SelectableList{T}"/>: <see cref="SelectableList{T}.Populate"/> keeps the selection, the entries serialize, and <see cref="SelectableListDrawer"/>'s buttons select all or none.
+        /// </summary>
+        [Test]
+        public void SelectableList_Works()
+        {
+            var _holder = ScriptableObject.CreateInstance<SelectableHolder>();
+
+            try
+            {
+                var _list = _holder.scenes;
+                _list.Add("a", false);
+                _list.Add("b");
+                _list.Populate(new[] { "c", "b", "a" });
+                var _selected = new List<string>();
+                _list.GetSelected(_selected);
+                CollectionAssert.AreEqual(new[] { "b" }, _selected);
+                Assert.AreEqual("[ ] c", _list[0].ToString());
+
+                _list.Select(new[] { "a", "c" });
+                _selected.Clear();
+                _list.GetSelected(_selected);
+                CollectionAssert.AreEqual(new[] { "c", "a" }, _selected);
+
+                var _copy = ScriptableObject.CreateInstance<SelectableHolder>();
+                JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(_holder), _copy);
+                Assert.IsTrue(_copy.scenes.ReadOnly);
+                Assert.AreEqual(3, _copy.scenes.Count);
+                Assert.IsTrue(_copy.scenes[2].Selected);
+                Object.DestroyImmediate(_copy);
+
+                using (var _serializedObject = new SerializedObject(_holder))
+                {
+                    SelectableListDrawer.SetAllSelected(_serializedObject.FindProperty("scenes." + SelectableList<object>.ENTRIES), true);
+                    _serializedObject.ApplyModifiedPropertiesWithoutUndo();
+                }
+
+                Assert.IsTrue(_list[0].Selected && _list[1].Selected && _list[2].Selected);
+                _list.SetAllSelected(false);
+                Assert.IsFalse(_list[0].Selected || _list[1].Selected || _list[2].Selected);
+            }
+            finally
+            {
+                Object.DestroyImmediate(_holder);
+            }
+        }
         #endregion
 
         #region Types
+        /// <summary>
+        /// Holds a <see cref="SelectableList{T}"/> to serialize.
+        /// </summary>
+        private sealed class SelectableHolder : ScriptableObject
+        {
+            /// <summary>
+            /// The list to serialize.
+            /// </summary>
+            public SelectableList<string> scenes = new(true);
+        }
+
         /// <summary>
         /// Holds a <see cref="SerializedTuple{T1,T2}"/> to serialize.
         /// </summary>
