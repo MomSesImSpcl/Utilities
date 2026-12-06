@@ -118,3 +118,53 @@ Every runtime type is now in `MomSesImSpcl.Utilities`; editor types are in `MomS
 - Odin-only inspector attributes (`ReadOnly`, `FoldoutGroup`, `HideLabel`, `InlineProperty`, `ShowIf`, …) were removed from shared types (AngleFinder, Letterbox, Position/RotationViewer, Float4Parameter, HDRColor, InterfaceReference, ReferenceType, SerializedKeyValuePair, SerializedTuple, WeightedShuffleBag). Plain `PropertyDrawer`s replace them in the group PRs. Until then `SerializedTuple` item labels from `[TupleLabels]` are not shown.
 - `CameraExtensions.CalculateFrustumPoints` returns a new `Vector3[4]` instead of an array from the removed pool.
 - `Filename.EscapeFilename` no longer throws `NullReferenceException` (the v4 pool it used was never created).
+
+## Numeric, vector, quaternion and color extensions *(group A PR)*
+
+`[MethodImpl(AggressiveInlining)]` was removed from these files: it was applied without measurements.
+
+### Renamed
+
+| v4 | v5 | Note |
+|---|---|---|
+| `BoolExtensions.AsSignedInt` | `ToSign` | Same result: `true` 1, `false` -1. |
+| `RectExtensions.Extends` | `Extents` | Matches `Bounds.extents`. |
+| `Vector2Extensions.Angle`, `Vector3Extensions.Angle` | `ScreenHeadingTo` | Heading of `target - origin` with Y pointing down; not the angle between two directions like `Vector2.Angle`. |
+| `Vector2Extensions.Direction`, `Vector3Extensions.Direction` | `OffsetTo` | Returns `target - origin`, not normalized. |
+| `Greater`, `Smaller` (Vector2, Vector3) | `AnyGreaterThan`, `AnyLessThan` | True when any component compares true. |
+| `GetBiggest`, `GetSmallest` (Vector2, Vector3) | `ComponentMax`, `ComponentMin` | Seeded from the first element (v4 seeded with 0); throw `InvalidOperationException` on empty input; new `ReadOnlySpan<T>` overloads that don't allocate. |
+| `Float3Extensions.ToQuaternion` | `EulerDegreesToQuaternion` | Unity's Z, X, Y order. |
+
+### Removed
+
+| Removed | Use instead |
+|---|---|
+| `FloatExtensions.Clamp` | `Mathf.Clamp` |
+| `Float3Extensions.Normalize` | `math.normalize`, or `math.normalizesafe` for zero vectors. |
+| `Vector2Extensions.Diagonal` | `Vector2.magnitude` |
+| `Distance` (Vector2, Vector3) | `Vector2.Distance`, `Vector3.Distance` |
+| `Multiply(Vector2)`, `Multiply(Vector3)` | `Vector2.Scale`, `Vector3.Scale` |
+| `PlaneExtensions.ProjectPointOnPlane` (type removed) | `Plane.ClosestPointOnPlane`. v4 had the sign of `distance` wrong. |
+| `ColorExtensions.BlendColors(Color, Color, float)` | `Color.LerpUnclamped(a, b, t)`; v4 returned a hex string without alpha. |
+| `ColorExtensions.ByteToFloat` | `Color32` and its implicit conversion to `Color`. |
+| `ColorExtensions.ToHex` | `"#" + ColorUtility.ToHtmlStringRGB(color)`; v4 didn't clamp HDR values. |
+| `QuaternionExtensions.WithXYZ` | `Quaternion.Euler(x, y, z)`; the receiver was ignored. |
+
+### Changed signatures
+
+| v4 | v5 |
+|---|---|
+| `Vector2.Clamp(xMin, xMax, yMin, yMax)` | `Clamp(Vector2 min, Vector2 max)` |
+| `Vector2.GetPointAround(Vector3 direction, radius, angle, visualize)` | `GetPointAround(radius, angleDegrees)`: a 2D circle, angle counter-clockwise from +X. v4 built a 3D offset and dropped Z, which shrank the radius. |
+| `Vector3.GetPointAround(direction, radius, angle, visualize)` | `GetPointAround(normal, radius, angleDegrees)`: the editor visualization is gone (call `Draw.Angle` yourself); a zero normal throws `ArgumentException` instead of logging. |
+| `TrimTrailingZero(string format)`, `TrimTrailingZero(CultureInfo, string format)` | `TrimTrailingZero(IFormatProvider provider = null)`. Prints every significant fractional digit; integer zeros stay (`100` was `"1"`), the culture's separator is used (de-DE gave `"5,"`), and `float` no longer prints binary noise. |
+| `IntExtensions.AsEnum<T>() where T : Enum` | `where T : unmanaged, Enum`. 1-, 2- and 8-byte enums now get the right value (v4 read past the `int` for `long` enums). |
+| `Vector3.HasReachedTarget(..., float _PercentageOffset)` | Parameter renamed `_Fraction`. |
+
+### Fixed
+
+- `Vector3Extensions.Max` returned `x`; it now returns the largest component.
+- `QuaternionExtensions.WithZ` set the Y angle.
+- `QuaternionExtensions.WithXY`/`WithXZ`/`WithYZ` set the angles one after another, so Unity's re-decomposition changed the result for X past 90°. They now build one `Quaternion.Euler`.
+- `QuaternionExtensions.Plus`/`Minus`/`Set` read `eulerAngles` once; `Plus`/`Minus` on `Axis.Y` and `Axis.Z` are exact `AngleAxis` rotations.
+- `Vector3Extensions.Get3DLookAtRotation` returned NaN when the direction was parallel to `Vector3.right` and the up vector.

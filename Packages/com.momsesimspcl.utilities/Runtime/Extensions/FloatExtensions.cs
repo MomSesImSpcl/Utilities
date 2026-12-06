@@ -1,5 +1,3 @@
-using System.Runtime.CompilerServices;
-using Unity.Mathematics;
 using UnityEngine;
 
 namespace MomSesImSpcl.Utilities
@@ -10,19 +8,6 @@ namespace MomSesImSpcl.Utilities
     public static class FloatExtensions
     {
         #region Methods
-        /// <summary>
-        /// Clamps this <see cref="float"/> between the given min and max value.
-        /// </summary>
-        /// <param name="_Float">The <see cref="float"/> to clamp.</param>
-        /// <param name="_ClampMin">The minimum value this <see cref="float"/> can have.</param>
-        /// <param name="_ClampMax">The maximum value this <see cref="float"/> can have.</param>
-        /// <returns>This <see cref="float"/> clamped between the given min and max value.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static float Clamp(this float _Float, float _ClampMin, float _ClampMax)
-        {
-            return math.clamp(_Float, _ClampMin, _ClampMax);
-        }
-
         /// <summary>
         /// Oscillates around this <see cref="float"/>.
         /// </summary>
@@ -39,8 +24,8 @@ namespace MomSesImSpcl.Utilities
             var _scaledTime = Time.realtimeSinceStartup * _OscillationSpeed;
             var _noise = Mathf.PerlinNoise1D(_scaledTime * _NoiseMultiplier) * 2 - 1;
             var _sin = Mathf.Sin(_scaledTime * _SineFrequency);
-            var _direction = (!_InvertDirection).AsSignedInt();
-            
+            var _direction = (!_InvertDirection).ToSign();
+
             return _Float * _direction + (_noise + _sin) * _amplitude;
         }
         #endregion

@@ -1,198 +1,183 @@
 using System;
-using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Contains extension methods for <see cref="Quaternion"/>.
+    /// Contains extension methods for <see cref="Quaternion"/>. <br/>
+    /// <i>Methods that change single Euler angles read <see cref="Quaternion.eulerAngles"/> once and build one <see cref="Quaternion.Euler(float, float, float)"/>.
+    /// The angles that are not set come from Unity's decomposition, which can differ from the angles the rotation was built with
+    /// (<c>-10</c> reads as <c>350</c>, and an X angle past <c>90</c> is re-expressed with Y and Z turned by <c>180</c>); the resulting rotation is the same.</i>
     /// </summary>
     public static class QuaternionExtensions
     {
         #region Methods
         /// <summary>
-        /// Subtracts the specified value from the given axis of the <c>_Quaternion</c>.
+        /// Rotates this <see cref="Quaternion"/> by adding <paramref name="_Degrees"/> to the Euler angles on <paramref name="_Axis"/>. <br/>
+        /// <i><see cref="Axis.Y"/> and <see cref="Axis.Z"/> are exact rotations and don't go through <see cref="Quaternion.eulerAngles"/>.</i>
         /// </summary>
-        /// <param name="_Quaternion">The <see cref="Quaternion"/> to modify.</param>
-        /// <param name="_Axis">The axis from which to subtract the value.</param>
-        /// <param name="_Value">The value to subtract from the specified axis on the <c>_Quaternion</c>.</param>
-        /// <returns>This <c>_Quaternion</c> with the modified value/s.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">When <c>_Axis</c> has an invalid value.</exception>
-        public static Quaternion Minus(this Quaternion _Quaternion, Axis _Axis, float _Value) => _Axis switch
+        /// <param name="_Quaternion">The <see cref="Quaternion"/> to rotate.</param>
+        /// <param name="_Axis">The Euler angles to add <paramref name="_Degrees"/> to.</param>
+        /// <param name="_Degrees">The angle in degrees to add to each axis in <paramref name="_Axis"/>.</param>
+        /// <returns>The rotated <see cref="Quaternion"/>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">When <paramref name="_Axis"/> is not a defined <see cref="Axis"/> value.</exception>
+        public static Quaternion Plus(this Quaternion _Quaternion, Axis _Axis, float _Degrees)
         {
-            Axis.X => Quaternion.Euler(_Quaternion.eulerAngles.x - _Value, _Quaternion.eulerAngles.y, _Quaternion.eulerAngles.z),
-            Axis.Y => Quaternion.Euler(_Quaternion.eulerAngles.x, _Quaternion.eulerAngles.y - _Value, _Quaternion.eulerAngles.z),
-            Axis.Z => Quaternion.Euler(_Quaternion.eulerAngles.x, _Quaternion.eulerAngles.y, _Quaternion.eulerAngles.z - _Value),
-            Axis.XY => Quaternion.Euler(_Quaternion.eulerAngles.x - _Value, _Quaternion.eulerAngles.y - _Value, _Quaternion.eulerAngles.z),
-            Axis.XZ => Quaternion.Euler(_Quaternion.eulerAngles.x - _Value, _Quaternion.eulerAngles.y, _Quaternion.eulerAngles.z - _Value),
-            Axis.YZ => Quaternion.Euler(_Quaternion.eulerAngles.x, _Quaternion.eulerAngles.y - _Value, _Quaternion.eulerAngles.z - _Value),
-            Axis.XYZ => Quaternion.Euler(_Quaternion.eulerAngles.x - _Value, _Quaternion.eulerAngles.y - _Value, _Quaternion.eulerAngles.z - _Value),
-            _ => throw ArgumentOutOfRangeException(nameof(_Axis), _Axis)
-        };
+            // Unity applies Euler angles Z first, then X, then Y (q = qY * qX * qZ), so the outermost Y and innermost Z can be added without decomposing.
+            switch (_Axis)
+            {
+                case Axis.Y:
+                    return Quaternion.AngleAxis(_Degrees, Vector3.up) * _Quaternion;
+                case Axis.Z:
+                    return _Quaternion * Quaternion.AngleAxis(_Degrees, Vector3.forward);
+            }
 
-        /// <summary>
-        /// Adds the specified value to the given axis of the <c>_Quaternion</c>.
-        /// </summary>
-        /// <param name="_Quaternion">The <see cref="Quaternion"/> to be modified.</param>
-        /// <param name="_Axis">The axis on which to add the value.</param>
-        /// <param name="_Value">The value to add to the specified axis of <c>_Quaternion</c>.</param>
-        /// <returns>This <c>_Quaternion</c> with the added value/s.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">When <c>_Axis</c> has an invalid value.</exception>
-        public static Quaternion Plus(this Quaternion _Quaternion, Axis _Axis, float _Value) => _Axis switch
-        {
-            Axis.X => Quaternion.Euler(_Quaternion.eulerAngles.x + _Value, _Quaternion.eulerAngles.y, _Quaternion.eulerAngles.z),
-            Axis.Y => Quaternion.Euler(_Quaternion.eulerAngles.x, _Quaternion.eulerAngles.y + _Value, _Quaternion.eulerAngles.z),
-            Axis.Z => Quaternion.Euler(_Quaternion.eulerAngles.x, _Quaternion.eulerAngles.y, _Quaternion.eulerAngles.z + _Value),
-            Axis.XY => Quaternion.Euler(_Quaternion.eulerAngles.x + _Value, _Quaternion.eulerAngles.y + _Value, _Quaternion.eulerAngles.z),
-            Axis.XZ => Quaternion.Euler(_Quaternion.eulerAngles.x + _Value, _Quaternion.eulerAngles.y, _Quaternion.eulerAngles.z + _Value),
-            Axis.YZ => Quaternion.Euler(_Quaternion.eulerAngles.x, _Quaternion.eulerAngles.y + _Value, _Quaternion.eulerAngles.z + _Value),
-            Axis.XYZ => Quaternion.Euler(_Quaternion.eulerAngles.x + _Value, _Quaternion.eulerAngles.y + _Value, _Quaternion.eulerAngles.z + _Value),
-            _ => throw ArgumentOutOfRangeException(nameof(_Axis), _Axis)
-        };
+            var _euler = _Quaternion.eulerAngles;
 
-        /// <summary>
-        /// Sets the specified axis of the given <c>Quaternion</c> to the provided value.
-        /// </summary>
-        /// <param name="_Quaternion">The <see cref="Quaternion"/> to be modified.</param>
-        /// <param name="_Axis">The axis on which to set the value.</param>
-        /// <param name="_Value">The value to set on the specified axis of <c>_Quaternion</c>.</param>
-        /// <returns>This <c>_Quaternion</c> with the modified value(s).</returns>
-        /// <exception cref="ArgumentOutOfRangeException">When <c>_Axis</c> has an invalid value.</exception>
-        public static Quaternion Set(this Quaternion _Quaternion, Axis _Axis, float _Value) => _Axis switch
-        {
-            Axis.X => Quaternion.Euler(_Value, _Quaternion.eulerAngles.y, _Quaternion.eulerAngles.z),
-            Axis.Y => Quaternion.Euler(_Quaternion.eulerAngles.x, _Value, _Quaternion.eulerAngles.z),
-            Axis.Z => Quaternion.Euler(_Quaternion.eulerAngles.x, _Quaternion.eulerAngles.y, _Value),
-            Axis.XY => Quaternion.Euler(_Value, _Value, _Quaternion.eulerAngles.z),
-            Axis.XZ => Quaternion.Euler(_Value, _Quaternion.eulerAngles.y, _Value),
-            Axis.YZ => Quaternion.Euler(_Quaternion.eulerAngles.x, _Value, _Value),
-            Axis.XYZ => Quaternion.Euler(_Value, _Value, _Value),
-            _ => throw ArgumentOutOfRangeException(nameof(_Axis), _Axis)
-        };
-
-        /// <summary>
-        /// Creates a new instance of the <see cref="ArgumentOutOfRangeException"/> class with a specified error message.
-        /// </summary>
-        /// <param name="_ParameterName">The name of the parameter that caused the exception.</param>
-        /// <param name="_Axis">The axis value that caused the exception.</param>
-        /// <returns>A new instance of the <see cref="ArgumentOutOfRangeException"/> class.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">When <c>_Axis</c> has an invalid value not defined in the enum.</exception>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static ArgumentOutOfRangeException ArgumentOutOfRangeException(string _ParameterName, Axis _Axis)
-        {
-            return new ArgumentOutOfRangeException(_ParameterName, _Axis, $"The value of [{nameof(_Axis)}]:{_Axis}, is not allowed.");
+            return _Axis switch
+            {
+                Axis.X => Quaternion.Euler(_euler.x + _Degrees, _euler.y, _euler.z),
+                Axis.XY => Quaternion.Euler(_euler.x + _Degrees, _euler.y + _Degrees, _euler.z),
+                Axis.XZ => Quaternion.Euler(_euler.x + _Degrees, _euler.y, _euler.z + _Degrees),
+                Axis.YZ => Quaternion.Euler(_euler.x, _euler.y + _Degrees, _euler.z + _Degrees),
+                Axis.XYZ => Quaternion.Euler(_euler.x + _Degrees, _euler.y + _Degrees, _euler.z + _Degrees),
+                _ => throw InvalidAxis(_Axis)
+            };
         }
 
         /// <summary>
-        /// Creates a new <see cref="Vector4"/> from this <see cref="Quaternion"/>.
+        /// Rotates this <see cref="Quaternion"/> by subtracting <paramref name="_Degrees"/> from the Euler angles on <paramref name="_Axis"/>. <br/>
+        /// <i>Same as <see cref="Plus"/> with <c>-<paramref name="_Degrees"/></c>.</i>
         /// </summary>
-        /// <param name="_Quaternion">The <see cref="Quaternion"/> to create a <see cref="Vector4"/> from.</param>
-        /// <returns>A new <see cref="Vector4"/> with the value of this <see cref="Quaternion"/>.</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        /// <param name="_Quaternion">The <see cref="Quaternion"/> to rotate.</param>
+        /// <param name="_Axis">The Euler angles to subtract <paramref name="_Degrees"/> from.</param>
+        /// <param name="_Degrees">The angle in degrees to subtract from each axis in <paramref name="_Axis"/>.</param>
+        /// <returns>The rotated <see cref="Quaternion"/>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">When <paramref name="_Axis"/> is not a defined <see cref="Axis"/> value.</exception>
+        public static Quaternion Minus(this Quaternion _Quaternion, Axis _Axis, float _Degrees)
+        {
+            return _Quaternion.Plus(_Axis, -_Degrees);
+        }
+
+        /// <summary>
+        /// Sets the Euler angles on <paramref name="_Axis"/> to <paramref name="_Degrees"/> and keeps the others.
+        /// </summary>
+        /// <param name="_Quaternion">The <see cref="Quaternion"/> to take the other Euler angles from.</param>
+        /// <param name="_Axis">The Euler angles to set.</param>
+        /// <param name="_Degrees">The angle in degrees to set on each axis in <paramref name="_Axis"/>.</param>
+        /// <returns>A <see cref="Quaternion"/> with the given Euler angles.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">When <paramref name="_Axis"/> is not a defined <see cref="Axis"/> value.</exception>
+        public static Quaternion Set(this Quaternion _Quaternion, Axis _Axis, float _Degrees)
+        {
+            if (_Axis == Axis.XYZ)
+            {
+                return Quaternion.Euler(_Degrees, _Degrees, _Degrees);
+            }
+
+            var _euler = _Quaternion.eulerAngles;
+
+            return _Axis switch
+            {
+                Axis.X => Quaternion.Euler(_Degrees, _euler.y, _euler.z),
+                Axis.Y => Quaternion.Euler(_euler.x, _Degrees, _euler.z),
+                Axis.Z => Quaternion.Euler(_euler.x, _euler.y, _Degrees),
+                Axis.XY => Quaternion.Euler(_Degrees, _Degrees, _euler.z),
+                Axis.XZ => Quaternion.Euler(_Degrees, _euler.y, _Degrees),
+                Axis.YZ => Quaternion.Euler(_euler.x, _Degrees, _Degrees),
+                _ => throw InvalidAxis(_Axis)
+            };
+        }
+
+        /// <summary>
+        /// Creates the exception for an <see cref="Axis"/> value that is not defined.
+        /// </summary>
+        /// <param name="_Axis">The undefined <see cref="Axis"/> value.</param>
+        /// <returns>A new <see cref="ArgumentOutOfRangeException"/> for <paramref name="_Axis"/>.</returns>
+        private static ArgumentOutOfRangeException InvalidAxis(Axis _Axis)
+        {
+            return new ArgumentOutOfRangeException(nameof(_Axis), _Axis, $"[{_Axis}] is not a defined {nameof(Axis)} value.");
+        }
+
+        /// <summary>
+        /// Copies the components of this <see cref="Quaternion"/> into a <see cref="Vector4"/>.
+        /// </summary>
+        /// <param name="_Quaternion">The <see cref="Quaternion"/> to copy.</param>
+        /// <returns>A <see cref="Vector4"/> with the <c>x</c>, <c>y</c>, <c>z</c> and <c>w</c> of <paramref name="_Quaternion"/>.</returns>
         public static Vector4 ToVector4(this Quaternion _Quaternion)
         {
             return new Vector4(_Quaternion.x, _Quaternion.y, _Quaternion.z, _Quaternion.w);
         }
-        
+
         /// <summary>
-        /// Sets the x component of a <see cref="Quaternion"/> to a specified value.
+        /// Sets the X Euler angle and keeps the others.
         /// </summary>
-        /// <param name="_Quaternion">The <see cref="Quaternion"/> to modify.</param>
-        /// <param name="_X">The new value for the x component.</param>
-        /// <returns>A new <see cref="Quaternion"/> with the modified x component.</returns>
+        /// <param name="_Quaternion">The <see cref="Quaternion"/> to take the other Euler angles from.</param>
+        /// <param name="_X">The X angle in degrees.</param>
+        /// <returns>A <see cref="Quaternion"/> with the given X angle.</returns>
         public static Quaternion WithX(this Quaternion _Quaternion, float _X)
         {
-            _Quaternion.eulerAngles = _Quaternion.eulerAngles.WithX(_X);
-            
-            return _Quaternion;
+            var _euler = _Quaternion.eulerAngles;
+            return Quaternion.Euler(_X, _euler.y, _euler.z);
         }
 
         /// <summary>
-        /// Sets the y component of a <see cref="Quaternion"/> to a specified value.
+        /// Sets the Y Euler angle and keeps the others.
         /// </summary>
-        /// <param name="_Quaternion">The <see cref="Quaternion"/> to modify.</param>
-        /// <param name="_Y">The new value for the y component.</param>
-        /// <returns>A new <see cref="Quaternion"/> with the modified y component.</returns>
+        /// <param name="_Quaternion">The <see cref="Quaternion"/> to take the other Euler angles from.</param>
+        /// <param name="_Y">The Y angle in degrees.</param>
+        /// <returns>A <see cref="Quaternion"/> with the given Y angle.</returns>
         public static Quaternion WithY(this Quaternion _Quaternion, float _Y)
         {
-            _Quaternion.eulerAngles = _Quaternion.eulerAngles.WithY(_Y);
-            
-            return _Quaternion;
+            var _euler = _Quaternion.eulerAngles;
+            return Quaternion.Euler(_euler.x, _Y, _euler.z);
         }
 
         /// <summary>
-        /// Sets the z component of a <see cref="Quaternion"/> to a specified value.
+        /// Sets the Z Euler angle and keeps the others.
         /// </summary>
-        /// <param name="_Quaternion">The <see cref="Quaternion"/> to modify.</param>
-        /// <param name="_Z">The new value for the z component.</param>
-        /// <returns>A new <see cref="Quaternion"/> with the modified z component.</returns>
+        /// <param name="_Quaternion">The <see cref="Quaternion"/> to take the other Euler angles from.</param>
+        /// <param name="_Z">The Z angle in degrees.</param>
+        /// <returns>A <see cref="Quaternion"/> with the given Z angle.</returns>
         public static Quaternion WithZ(this Quaternion _Quaternion, float _Z)
         {
-            _Quaternion.eulerAngles = _Quaternion.eulerAngles.WithY(_Z);
-            
-            return _Quaternion;
+            var _euler = _Quaternion.eulerAngles;
+            return Quaternion.Euler(_euler.x, _euler.y, _Z);
         }
 
         /// <summary>
-        /// Sets the x and y component of a <see cref="Quaternion"/> to a specified value.
+        /// Sets the X and Y Euler angles and keeps Z.
         /// </summary>
-        /// <param name="_Quaternion">The <see cref="Quaternion"/> to modify.</param>
-        /// <param name="_X">The new value for the x component.</param>
-        /// <param name="_Y">The new value for the y component.</param>
-        /// <returns>A new <see cref="Quaternion"/> with the modified x and y component.</returns>
+        /// <param name="_Quaternion">The <see cref="Quaternion"/> to take the Z angle from.</param>
+        /// <param name="_X">The X angle in degrees.</param>
+        /// <param name="_Y">The Y angle in degrees.</param>
+        /// <returns>A <see cref="Quaternion"/> with the given X and Y angles.</returns>
         public static Quaternion WithXY(this Quaternion _Quaternion, float _X, float _Y)
         {
-            _Quaternion.eulerAngles = _Quaternion.eulerAngles.WithX(_X);
-            _Quaternion.eulerAngles = _Quaternion.eulerAngles.WithY(_Y);
-            
-            return _Quaternion;
+            return Quaternion.Euler(_X, _Y, _Quaternion.eulerAngles.z);
         }
 
         /// <summary>
-        /// Sets the x and z component of a <see cref="Quaternion"/> to a specified value.
+        /// Sets the X and Z Euler angles and keeps Y.
         /// </summary>
-        /// <param name="_Quaternion">The <see cref="Quaternion"/> to modify.</param>
-        /// <param name="_X">The new value for the x component.</param>
-        /// <param name="_Z">The new value for the z component.</param>
-        /// <returns>A new <see cref="Quaternion"/> with the modified x and z component.</returns>
+        /// <param name="_Quaternion">The <see cref="Quaternion"/> to take the Y angle from.</param>
+        /// <param name="_X">The X angle in degrees.</param>
+        /// <param name="_Z">The Z angle in degrees.</param>
+        /// <returns>A <see cref="Quaternion"/> with the given X and Z angles.</returns>
         public static Quaternion WithXZ(this Quaternion _Quaternion, float _X, float _Z)
         {
-            _Quaternion.eulerAngles = _Quaternion.eulerAngles.WithX(_X);
-            _Quaternion.eulerAngles = _Quaternion.eulerAngles.WithZ(_Z);
-            
-            return _Quaternion;
+            return Quaternion.Euler(_X, _Quaternion.eulerAngles.y, _Z);
         }
 
         /// <summary>
-        /// Sets the y and z component of a <see cref="Quaternion"/> to a specified value.
+        /// Sets the Y and Z Euler angles and keeps X.
         /// </summary>
-        /// <param name="_Quaternion">The <see cref="Quaternion"/> to modify.</param>
-        /// <param name="_Y">The new value for the y component.</param>
-        /// <param name="_Z">The new value for the z component.</param>
-        /// <returns>A new <see cref="Quaternion"/> with the modified y and z component.</returns>
+        /// <param name="_Quaternion">The <see cref="Quaternion"/> to take the X angle from.</param>
+        /// <param name="_Y">The Y angle in degrees.</param>
+        /// <param name="_Z">The Z angle in degrees.</param>
+        /// <returns>A <see cref="Quaternion"/> with the given Y and Z angles.</returns>
         public static Quaternion WithYZ(this Quaternion _Quaternion, float _Y, float _Z)
         {
-            _Quaternion.eulerAngles = _Quaternion.eulerAngles.WithY(_Y);
-            _Quaternion.eulerAngles = _Quaternion.eulerAngles.WithZ(_Z);
-            
-            return _Quaternion;
-        }
-
-        /// <summary>
-        /// Sets the x, y and z component of a <see cref="Quaternion"/> to a specified value.
-        /// </summary>
-        /// <param name="_Quaternion">The <see cref="Quaternion"/> to modify.</param>
-        /// <param name="_X">The new value for the x component.</param>
-        /// <param name="_Y">The new value for the y component.</param>
-        /// <param name="_Z">The new value for the z component.</param>
-        /// <returns>A new <see cref="Quaternion"/> with the modified x, y and z component.</returns>
-        public static Quaternion WithXYZ(this Quaternion _Quaternion, float _X, float _Y, float _Z)
-        {
-            _Quaternion.eulerAngles = _Quaternion.eulerAngles.WithX(_X);
-            _Quaternion.eulerAngles = _Quaternion.eulerAngles.WithY(_Y);
-            _Quaternion.eulerAngles = _Quaternion.eulerAngles.WithZ(_Z);
-            
-            return _Quaternion;
+            return Quaternion.Euler(_Quaternion.eulerAngles.x, _Y, _Z);
         }
         #endregion
     }
