@@ -3,21 +3,23 @@ using UnityEngine;
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Used to add a description to a <see cref="GameObject"/> in the inspector.
+    /// Shows a note about its <see cref="GameObject"/> in the Inspector. <br/>
+    /// <i>Editor-only: removed from scenes when a player is built, see <see cref="EditorComponent"/>.</i>
     /// </summary>
     public sealed class InspectorComment : EditorComponent
     {
 #if UNITY_EDITOR
         #region Inspector Fields
-        [Tooltip("Use this to add a description to a GameObject in the inspector.")]
-        [SerializeField][TextArea] private string comment;
+        [Tooltip("A note about this GameObject.")]
+        [SerializeField, TextArea] private string comment;
         #endregion
-        
+
         #region Properties
         /// <summary>
-        /// <see cref="comment"/>.
+        /// The note. <br/>
+        /// <b>Exists only in the editor: wrap code that uses it in <c>#if UNITY_EDITOR</c>.</b>
         /// </summary>
-        public string Comment { get => comment; set => comment = value; }
+        public string Comment { get => this.comment; set => this.comment = value; }
         #endregion
 #endif
     }

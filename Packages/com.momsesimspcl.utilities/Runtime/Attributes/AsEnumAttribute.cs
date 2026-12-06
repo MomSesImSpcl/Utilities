@@ -5,23 +5,24 @@ using UnityEngine;
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Add this to a number <see cref="Type"/> field, to display the corresponding <see cref="Enum"/> value in the inspector.
+    /// Shows an integer field in the Inspector as a value of an enum, e.g. to store an enum from another assembly as an <see cref="int"/>. <br/>
+    /// <i>A <see cref="FlagsAttribute"/> enum is shown as a flags field. The field can be any integer type from <see cref="byte"/> to <see cref="ulong"/>.</i>
     /// </summary>
     [Conditional("UNITY_EDITOR")]
     public sealed class AsEnumAttribute : PropertyAttribute
     {
         #region Properties
         /// <summary>
-        /// The <see cref="Type"/> of the <see cref="Enum"/> to display the value as.
+        /// The enum to show the value as.
         /// </summary>
         internal Type EnumType { get; }
         #endregion
-        
+
         #region Constructors
         /// <summary>
-        /// Creates a new <see cref="AsEnumAttribute"/>.
+        /// Shows the field as a value of <c>_EnumType</c>.
         /// </summary>
-        /// <param name="_EnumType"><see cref="EnumType"/>.</param>
+        /// <param name="_EnumType">The enum to show the value as. Anything else shows a warning in the Inspector.</param>
         public AsEnumAttribute(Type _EnumType)
         {
             this.EnumType = _EnumType;
