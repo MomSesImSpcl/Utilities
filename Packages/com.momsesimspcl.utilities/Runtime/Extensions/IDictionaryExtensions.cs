@@ -1,41 +1,54 @@
-using System;
 using System.Collections.Generic;
-using System.Linq;
+using UnityEngine.Pool;
 
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Contains extension methods for <see cref="Dictionary{TKey,TValue}"/>.
+    /// Contains extension methods for <see cref="IDictionary{TKey,TValue}"/>.
     /// </summary>
     // ReSharper disable once InconsistentNaming
     public static class IDictionaryExtensions
     {
         #region Methods
         /// <summary>
-        /// Counts the total number of elements contained in the arrays which are the values of the given <see cref="IDictionary{TKey,TValue}"/>.
+        /// Sets every entry to <paramref name="_Value"/>. <br/>
+        /// <i>The keys are copied into a pooled list first, because changing values while enumerating throws on some runtimes.</i>
         /// </summary>
-        /// <typeparam name="K"><see cref="Type"/> of the <see cref="IDictionary{TKey,TValue}.Keys"/>.</typeparam>
-        /// <typeparam name="V"><see cref="Type"/> of the <see cref="IDictionary{TKey,TValue}.Values"/>.</typeparam>
-        /// <param name="_Dictionary">The <see cref="IDictionary{TKey,TValue}"/> containing the arrays to be counted.</param>
-        /// <returns>The total count of elements in all arrays contained in the dictionary.</returns>
-        public static int Count<K, V>(this IDictionary<K, V[]> _Dictionary)
+        /// <param name="_Dictionary">The dictionary to change.</param>
+        /// <param name="_Value">The value for every key.</param>
+        /// <typeparam name="K">The key type.</typeparam>
+        /// <typeparam name="V">The value type.</typeparam>
+        public static void SetAll<K, V>(this IDictionary<K, V> _Dictionary, V _Value)
         {
-            return _Dictionary.Values.Sum(_Value => _Value.Length);
+            using (ListPool<K>.Get(out var _keys))
+            {
+                _keys.AddRange(_Dictionary.Keys);
+
+                foreach (var _key in _keys)
+                {
+                    _Dictionary[_key] = _Value;
+                }
+            }
         }
 
         /// <summary>
-        /// Set all <see cref="Dictionary{TKey,TValue}.Values"/> of this <see cref="IDictionary{TKey,TValue}"/> to the given <c>_Value</c>.
+        /// Returns the summed length of all value arrays. <br/>
+        /// <i>Not the number of entries: that is <see cref="ICollection{T}.Count"/>.</i>
         /// </summary>
-        /// <param name="_Dictionary">The <see cref="IDictionary{TKey,TValue}"/> to set the <see cref="Dictionary{TKey,TValue}.Values"/> of.</param>
-        /// <param name="_Value">The value to set.</param>
-        /// <typeparam name="K">The <see cref="Type"/> of the <see cref="KeyValuePair{TKey,TValue}.Key"/>.</typeparam>
-        /// <typeparam name="V">The <see cref="Type"/> of the <see cref="KeyValuePair{TKey,TValue}.Value"/>.</typeparam>
-        public static void SetAll<K,V>(this IDictionary<K,V> _Dictionary, V _Value)
+        /// <param name="_Dictionary">The dictionary to count.</param>
+        /// <typeparam name="K">The key type.</typeparam>
+        /// <typeparam name="V">The element type of the value arrays.</typeparam>
+        /// <returns>The total number of array elements.</returns>
+        public static int TotalValueLength<K, V>(this IDictionary<K, V[]> _Dictionary)
         {
-            foreach (var _key in _Dictionary.Keys.ToArray())
+            var _total = 0;
+
+            foreach (var _values in _Dictionary.Values)
             {
-                _Dictionary[_key] = _Value;
+                _total += _values.Length;
             }
+
+            return _total;
         }
         #endregion
     }
