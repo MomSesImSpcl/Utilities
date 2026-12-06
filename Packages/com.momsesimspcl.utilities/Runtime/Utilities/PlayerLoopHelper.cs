@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 using UnityEngine.LowLevel;
 using UnityEngine.PlayerLoop;
@@ -6,133 +8,265 @@ using UnityEngine.PlayerLoop;
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Helper class to add/remove static loop method to/from the <see cref="PlayerLoop"/>.
+    /// Adds custom systems to and removes them from the <see cref="PlayerLoop"/>. <br/>
+    /// <i>Every system is identified by its <see cref="PlayerLoopSystem.type"/>, which must be unique in the whole loop.</i> <br/>
+    /// <b>In the editor, systems added while in Play Mode are removed when Play Mode exits; systems added in Edit Mode stay until you remove them.</b>
     /// </summary>
     public static class PlayerLoopHelper
     {
+        #region Fields
+        /// <summary>
+        /// The <see cref="PlayerLoopSystem.type"/>s added while in Play Mode, removed when it exits.
+        /// </summary>
+        private static readonly List<Type> addedInPlayMode = new();
+#if UNITY_EDITOR
+        /// <summary>
+        /// Whether <see cref="RemoveAddedInPlayMode"/> is subscribed to <see cref="UnityEditor.EditorApplication.playModeStateChanged"/>.
+        /// </summary>
+        private static bool subscribed;
+#endif
+        #endregion
+
         #region Methods
         /// <summary>
-        /// Adds a static method to the <see cref="PlayerLoop"/>.
+        /// Adds a system at the end of the subsystems of the system of type <c>_ParentType</c>, searched at any depth.
         /// </summary>
-        /// <param name="_PlayerLoopSystemType">
-        /// The <see cref="Type"/> of the <see cref="PlayerLoopSystem"/> to add the static method to. <br/>
-        /// <i>For example: <see cref="Update"/>, <see cref="FixedUpdate"/>, etc.</i>
-        /// </param>
-        /// <param name="_StaticLoopType">
-        /// The <see cref="Type"/> the static method is declared in. <br/>
-        /// <b>Should be a unique <see cref="Type"/> under the given <c>_PlayerLoopSystemType</c>.</b>
-        /// </param>
-        /// <param name="_UpdateDelegate">The method to call as the static loop.</param>
-        public static void AddStaticLoop(Type _PlayerLoopSystemType, Type _StaticLoopType, PlayerLoopSystem.UpdateFunction _UpdateDelegate)
+        /// <param name="_ParentType">The <see cref="PlayerLoopSystem.type"/> to add the system under, e.g. <c>typeof(<see cref="Update"/>)</c> or <c>typeof(<see cref="Update.ScriptRunBehaviourUpdate"/>)</c>.</param>
+        /// <param name="_SystemType">The <see cref="PlayerLoopSystem.type"/> of the new system; usually the type that declares <c>_Update</c>.</param>
+        /// <param name="_Update">The method to call each time the system runs.</param>
+        /// <returns>True if the system was added, false if no system of type <c>_ParentType</c> exists or a system of type <c>_SystemType</c> is already in the loop.</returns>
+        /// <exception cref="ArgumentNullException">When an argument is <c>null</c>.</exception>
+        public static bool TryAdd(Type _ParentType, Type _SystemType, PlayerLoopSystem.UpdateFunction _Update)
         {
-            var _playerLoopSystem = PlayerLoop.GetCurrentPlayerLoop(); // ReSharper disable once VariableHidesOuterVariable
-            var _updateLoopSystemIndex = _playerLoopSystem.subSystemList.FindIndex(_PlayerLoopSystemType, (_PlayerLoopSystem, _PlayerLoopSystemType) => _PlayerLoopSystem.type == _PlayerLoopSystemType);
+            if (_ParentType is null) throw new ArgumentNullException(nameof(_ParentType));
+            if (_SystemType is null) throw new ArgumentNullException(nameof(_SystemType));
+            if (_Update is null) throw new ArgumentNullException(nameof(_Update));
 
-            if (_updateLoopSystemIndex == -1)
+            var _root = PlayerLoop.GetCurrentPlayerLoop();
+            var _system = new PlayerLoopSystem { type = _SystemType, updateDelegate = _Update };
+
+            if (Contains(_root, _SystemType) || !TryAddTo(ref _root, _ParentType, _system))
             {
-                Debug.LogError($"Could not find any {nameof(PlayerLoopSystem)} of type: {_PlayerLoopSystemType.Bold()}");
-                return;
+                return false;
             }
-            
-            var _updateLoopSystem = _playerLoopSystem.subSystemList[_updateLoopSystemIndex];
-            var _updateLoopSubSystemList = _updateLoopSystem.subSystemList;
-            
-            Array.Resize(ref _updateLoopSubSystemList, _updateLoopSubSystemList.Length + 1);
 
-            _updateLoopSubSystemList[^1] = new PlayerLoopSystem
-            {
-                type = _StaticLoopType,
-                updateDelegate = _UpdateDelegate
-            };
+            PlayerLoop.SetPlayerLoop(_root);
+            TrackPlayModeSystem(_SystemType);
 
-            _updateLoopSystem.subSystemList = _updateLoopSubSystemList;
-            _playerLoopSystem.subSystemList[_updateLoopSystemIndex] = _updateLoopSystem;
-            
-            PlayerLoop.SetPlayerLoop(_playerLoopSystem);
+            return true;
         }
 
         /// <summary>
-        /// Removes a static loop from the <see cref="PlayerLoop"/>.
+        /// Removes the system of type <c>_SystemType</c> from the <see cref="PlayerLoop"/>, at any depth.
         /// </summary>
-        /// <param name="_PlayerLoopSystemType">
-        /// The <see cref="Type"/> of the <see cref="PlayerLoopSystem"/> under which the static loop runs. <br/>
-        /// <i>For example: <see cref="Update"/>, <see cref="FixedUpdate"/>, etc.</i>
-        /// </param>
-        /// <param name="_StaticLoopType">The <see cref="Type"/> where the static loop method is declared in.</param>
-        public static void RemoveStaticLoop(Type _PlayerLoopSystemType, Type _StaticLoopType)
+        /// <param name="_SystemType">The <see cref="PlayerLoopSystem.type"/> of the system to remove.</param>
+        /// <returns>True if the system was removed, false if it isn't in the loop.</returns>
+        /// <exception cref="ArgumentNullException">When <c>_SystemType</c> is <c>null</c>.</exception>
+        public static bool TryRemove(Type _SystemType)
         {
-            var _playerLoopSystem = PlayerLoop.GetCurrentPlayerLoop(); // ReSharper disable once VariableHidesOuterVariable
-            var _updateLoopSystemIndex = _playerLoopSystem.subSystemList.FindIndex(_PlayerLoopSystemType, (_PlayerLoopSystem, _PlayerLoopSystemType) => _PlayerLoopSystem.type == _PlayerLoopSystemType);
+            if (_SystemType is null) throw new ArgumentNullException(nameof(_SystemType));
 
-            if (_updateLoopSystemIndex == -1)
+            var _root = PlayerLoop.GetCurrentPlayerLoop();
+
+            if (!TryRemoveFrom(ref _root, _SystemType))
             {
-                Debug.LogError($"Could not find any {nameof(PlayerLoopSystem)} of type: {_PlayerLoopSystemType.Bold()}");
+                return false;
+            }
+
+            PlayerLoop.SetPlayerLoop(_root);
+            addedInPlayMode.Remove(_SystemType);
+
+            return true;
+        }
+
+        /// <summary>
+        /// Checks if a system of type <c>_SystemType</c> is in the current <see cref="PlayerLoop"/>, at any depth.
+        /// </summary>
+        /// <param name="_SystemType">The <see cref="PlayerLoopSystem.type"/> to look for.</param>
+        /// <returns>True if the system is in the loop, false otherwise.</returns>
+        public static bool Contains(Type _SystemType)
+        {
+            return Contains(PlayerLoop.GetCurrentPlayerLoop(), _SystemType);
+        }
+
+        /// <summary>
+        /// Lists the systems of the current <see cref="PlayerLoop"/>, one per line, indented by depth.
+        /// </summary>
+        /// <param name="_TopLevelOnly">True to list only the top-level phases (<see cref="Initialization"/>, <see cref="Update"/>, ...), false to list every system.</param>
+        /// <returns>The list of systems.</returns>
+        public static string Describe(bool _TopLevelOnly = false)
+        {
+            var _builder = new StringBuilder();
+            Describe(PlayerLoop.GetCurrentPlayerLoop(), _builder, 0, _TopLevelOnly ? 1 : int.MaxValue);
+            return _builder.ToString();
+        }
+
+        /// <summary>
+        /// Adds <c>_System</c> under the first system of type <c>_ParentType</c> in <c>_Current</c> or its subsystems.
+        /// </summary>
+        /// <param name="_Current">The system to search; changed in place.</param>
+        /// <param name="_ParentType">The <see cref="PlayerLoopSystem.type"/> to add the system under.</param>
+        /// <param name="_System">The system to add.</param>
+        /// <returns>True if the parent was found, false otherwise.</returns>
+        private static bool TryAddTo(ref PlayerLoopSystem _Current, Type _ParentType, PlayerLoopSystem _System)
+        {
+            var _subSystems = _Current.subSystemList;
+
+            if (_Current.type == _ParentType)
+            {
+                _subSystems ??= Array.Empty<PlayerLoopSystem>();
+                Array.Resize(ref _subSystems, _subSystems.Length + 1);
+                _subSystems[^1] = _System;
+                _Current.subSystemList = _subSystems;
+                return true;
+            }
+
+            if (_subSystems is null)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < _subSystems.Length; i++)
+            {
+                if (TryAddTo(ref _subSystems[i], _ParentType, _System))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Removes the first system of type <c>_SystemType</c> from the subsystems of <c>_Current</c>, at any depth.
+        /// </summary>
+        /// <param name="_Current">The system to search; changed in place.</param>
+        /// <param name="_SystemType">The <see cref="PlayerLoopSystem.type"/> to remove.</param>
+        /// <returns>True if the system was found, false otherwise.</returns>
+        private static bool TryRemoveFrom(ref PlayerLoopSystem _Current, Type _SystemType)
+        {
+            var _subSystems = _Current.subSystemList;
+
+            if (_subSystems is null)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < _subSystems.Length; i++)
+            {
+                if (_subSystems[i].type == _SystemType)
+                {
+                    var _remaining = new PlayerLoopSystem[_subSystems.Length - 1];
+                    Array.Copy(_subSystems, 0, _remaining, 0, i);
+                    Array.Copy(_subSystems, i + 1, _remaining, i, _remaining.Length - i);
+                    _Current.subSystemList = _remaining;
+                    return true;
+                }
+
+                if (TryRemoveFrom(ref _subSystems[i], _SystemType))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Checks if <c>_Current</c> or one of its subsystems, at any depth, has the type <c>_SystemType</c>.
+        /// </summary>
+        /// <param name="_Current">The system to search.</param>
+        /// <param name="_SystemType">The <see cref="PlayerLoopSystem.type"/> to look for.</param>
+        /// <returns>True if a system of that type was found, false otherwise.</returns>
+        private static bool Contains(in PlayerLoopSystem _Current, Type _SystemType)
+        {
+            if (_Current.type == _SystemType)
+            {
+                return true;
+            }
+
+            if (_Current.subSystemList is null)
+            {
+                return false;
+            }
+
+            foreach (var _subSystem in _Current.subSystemList)
+            {
+                if (Contains(_subSystem, _SystemType))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Appends the subsystems of <c>_Current</c> to <c>_Builder</c>, two spaces of indentation per level.
+        /// </summary>
+        /// <param name="_Current">The system whose subsystems to list.</param>
+        /// <param name="_Builder">The <see cref="StringBuilder"/> to append to.</param>
+        /// <param name="_Depth">The depth of the subsystems of <c>_Current</c>.</param>
+        /// <param name="_MaxDepth">The number of levels to list.</param>
+        private static void Describe(in PlayerLoopSystem _Current, StringBuilder _Builder, int _Depth, int _MaxDepth)
+        {
+            if (_Current.subSystemList is null || _Depth >= _MaxDepth)
+            {
                 return;
             }
-            
-            var _updateLoopSystem = _playerLoopSystem.subSystemList[_updateLoopSystemIndex];
-            var _updateLoopSubSystemList = _updateLoopSystem.subSystemList; // ReSharper disable once VariableHidesOuterVariable
-            var _updateLoopSubSystemListIndex = _updateLoopSubSystemList.FindIndex(_StaticLoopType, (_PlayerLoopSystem, _StaticLoopType) => _PlayerLoopSystem.type == _StaticLoopType);
 
-            if (_updateLoopSubSystemListIndex == -1)
+            foreach (var _subSystem in _Current.subSystemList)
             {
-                Debug.LogError($"Could not find the {nameof(_StaticLoopType)}: {_StaticLoopType.Bold()}");
+                _Builder.Append(' ', _Depth * 2).Append(_subSystem.type?.FullName ?? "null").Append('\n');
+                Describe(_subSystem, _Builder, _Depth + 1, _MaxDepth);
+            }
+        }
+
+        /// <summary>
+        /// Remembers a system added in Play Mode, to remove it when Play Mode exits. <br/>
+        /// <i>Does nothing outside the editor or in Edit Mode.</i>
+        /// </summary>
+        /// <param name="_SystemType">The <see cref="PlayerLoopSystem.type"/> of the added system.</param>
+        private static void TrackPlayModeSystem(Type _SystemType)
+        {
+#if UNITY_EDITOR
+            if (!Application.isPlaying)
+            {
                 return;
             }
-            
-            // ReSharper disable once InconsistentNaming
-            for (var i = _updateLoopSubSystemListIndex + 1; i < _updateLoopSubSystemList.Length; i++)
+
+            addedInPlayMode.Add(_SystemType);
+
+            if (!subscribed)
             {
-                _updateLoopSubSystemList[i - 1] = _updateLoopSubSystemList[i];
+                subscribed = true;
+                UnityEditor.EditorApplication.playModeStateChanged += RemoveAddedInPlayMode;
             }
-            
-            Array.Resize(ref _updateLoopSubSystemList, _updateLoopSubSystemList.Length - 1);
-            
-            _updateLoopSystem.subSystemList = _updateLoopSubSystemList;
-            _playerLoopSystem.subSystemList[_updateLoopSystemIndex] = _updateLoopSystem;
-            
-            PlayerLoop.SetPlayerLoop(_playerLoopSystem);
+#endif
         }
 
 #if UNITY_EDITOR
         /// <summary>
-        /// Prints every <see cref="PlayerLoop"/> to the console. <br/>
-        /// <b>Only works in editor.</b>
+        /// Removes the systems added in Play Mode when it exits, before a possible domain reload. <br/>
+        /// <i>Otherwise they keep running in Edit Mode, and with domain reload off every Play adds another copy.</i>
         /// </summary>
-        /// <param name="_OnlyUnityLoops">Set to <c>false</c> to also print non unity player loops.</param>
-        public static void PrintCurrentPlayerLoops(bool _OnlyUnityLoops = true)
+        /// <param name="_State">The new <see cref="UnityEditor.PlayModeStateChange"/>.</param>
+        private static void RemoveAddedInPlayMode(UnityEditor.PlayModeStateChange _State)
         {
-            var _playerLoopSystem = PlayerLoop.GetCurrentPlayerLoop();
-            var _output = string.Empty;
-            
-            TraversePlayerLoops(_playerLoopSystem, ref _output, _OnlyUnityLoops);
-
-            Debug.Log(_output);
-        }
-        
-        /// <summary>
-        /// Recursively traverses every <see cref="PlayerLoopSystem"/>. <br/>
-        /// <b>Only works in editor.</b>
-        /// </summary>
-        /// <param name="_PlayerLoopSystem">The <see cref="PlayerLoopSystem"/> to get the <see cref="Type"/> of.</param>
-        /// <param name="_Output">The <see cref="Type"/> of the <see cref="PlayerLoopSystem"/> will be concatenated to this <see cref="string"/>.</param>
-        /// <param name="_OnlyUnityLoops">Set to <c>false</c> to also traverse every <see cref="PlayerLoopSystem.subSystemList"/> of this <see cref="PlayerLoopSystem"/>.</param>
-        private static void TraversePlayerLoops(PlayerLoopSystem _PlayerLoopSystem, ref string _Output, bool _OnlyUnityLoops)
-        {
-            if (_PlayerLoopSystem.subSystemList is null)
+            if (_State != UnityEditor.PlayModeStateChange.ExitingPlayMode)
             {
                 return;
             }
-            
-            foreach (var _playerLoopSubSystem in _PlayerLoopSystem.subSystemList)
-            {
-                _Output += _playerLoopSubSystem.type + Environment.NewLine;
 
-                if (!_OnlyUnityLoops)
-                {
-                    TraversePlayerLoops(_playerLoopSubSystem, ref _Output, false);
-                }
+            var _root = PlayerLoop.GetCurrentPlayerLoop();
+
+            foreach (var _systemType in addedInPlayMode)
+            {
+                TryRemoveFrom(ref _root, _systemType);
             }
+
+            addedInPlayMode.Clear();
+            PlayerLoop.SetPlayerLoop(_root);
         }
 #endif
         #endregion
