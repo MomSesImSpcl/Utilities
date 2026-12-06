@@ -1,5 +1,4 @@
 using System;
-using UnityEngine;
 
 namespace MomSesImSpcl.Utilities
 {
@@ -10,29 +9,29 @@ namespace MomSesImSpcl.Utilities
     {
         #region Methods
         /// <summary>
-        /// Estimates the remaining time required to complete a process based on the current progress.
+        /// Estimates the time a process needs to finish, from the average time of the steps it has completed since <paramref name="_StartTime"/>. <br/>
+        /// <i>Measured in UTC, so clock changes such as daylight saving time don't skew it; a local <paramref name="_StartTime"/> is converted.</i>
         /// </summary>
-        /// <param name="_StartTime">The starting time of the process.</param>
-        /// <param name="_CurrentStep">The current progress step number.</param>
-        /// <param name="_TotalSteps">The total number of steps required to complete the process.</param>
-        /// <param name="_LastProgressUpdate">The time of the last progress update.</param>
-        /// <returns>A <see cref="TimeSpan"/> representing the estimated remaining time to complete the process.</returns>
-        public static TimeSpan EstimateTime(this DateTime _StartTime, ulong _CurrentStep, ulong _TotalSteps, DateTime _LastProgressUpdate)
+        /// <param name="_StartTime">When the process started, ideally <see cref="DateTime.UtcNow"/>.</param>
+        /// <param name="_CompletedSteps">The number of completed steps.</param>
+        /// <param name="_TotalSteps">The number of steps the process has.</param>
+        /// <returns><see cref="TimeSpan.Zero"/> once every step is completed, <c>null</c> before the first step is completed, otherwise the estimated remaining time.</returns>
+        public static TimeSpan? EstimateRemaining(this DateTime _StartTime, ulong _CompletedSteps, ulong _TotalSteps)
         {
-            var _elapsedTime = DateTime.Now - _StartTime;
-            var _timeSinceLastUpdate = DateTime.Now - _LastProgressUpdate;
-
-            if (_CurrentStep != _TotalSteps)
+            if (_CompletedSteps >= _TotalSteps)
             {
-                var _adjustedElapsedTime = _elapsedTime.Add(_timeSinceLastUpdate);
-                var _averageTimePerStep = _adjustedElapsedTime.TotalSeconds / Mathf.Max(_CurrentStep + 1, 1);
-                var _remainingSteps = _TotalSteps - _CurrentStep;
-                var _totalSeconds = _averageTimePerStep * _remainingSteps;
-                
-                return _totalSeconds > TimeSpan.MaxValue.TotalSeconds ? TimeSpan.MaxValue : TimeSpan.FromSeconds(_totalSeconds);
+                return TimeSpan.Zero;
             }
 
-            return TimeSpan.Zero;
+            if (_CompletedSteps == 0)
+            {
+                return null;
+            }
+
+            var _elapsedSeconds = System.Math.Max((DateTime.UtcNow - _StartTime.ToUniversalTime()).TotalSeconds, 0);
+            var _remainingSeconds = _elapsedSeconds / _CompletedSteps * (_TotalSteps - _CompletedSteps);
+
+            return _remainingSeconds >= TimeSpan.MaxValue.TotalSeconds ? TimeSpan.MaxValue : TimeSpan.FromSeconds(_remainingSeconds);
         }
         #endregion
     }

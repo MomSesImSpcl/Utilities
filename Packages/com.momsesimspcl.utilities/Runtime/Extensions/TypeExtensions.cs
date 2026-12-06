@@ -8,7 +8,8 @@ using System.Text;
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Contains extension methods for <see cref="Type"/>, and the shared, cached member access behind every reflection helper of this package.
+    /// Contains extension methods for <see cref="Type"/>, and the shared, cached member access behind every reflection helper of this package. <br/>
+    /// <b>Members found only by name can be stripped from IL2CPP builds; keep them with <c>[Preserve]</c> or a <c>link.xml</c>.</b>
     /// </summary>
     public static class TypeExtensions
     {

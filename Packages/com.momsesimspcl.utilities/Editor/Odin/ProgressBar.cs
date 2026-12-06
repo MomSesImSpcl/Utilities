@@ -46,7 +46,7 @@ namespace MomSesImSpcl.Utilities.Editor
         /// <summary>
         /// Returns the estimated time required to fill the <see cref="progressBar"/> as a <see cref="string"/>.
         /// </summary>
-        private string EstimatedTime => this.startTime.EstimateTime(this.progressBar, this.max, DateTime.Now).ToString(@"mm\:ss");
+        private string EstimatedTime => this.startTime.EstimateRemaining(this.progressBar, this.max)?.ToString(@"mm\:ss") ?? "--:--";
         #endregion
         
         #region Methods

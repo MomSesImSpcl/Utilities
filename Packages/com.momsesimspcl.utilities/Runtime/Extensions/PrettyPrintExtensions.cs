@@ -2,281 +2,334 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
+using System.Globalization;
 using System.Linq.Expressions;
-using System.Text.RegularExpressions;
+using System.Text;
 
 namespace MomSesImSpcl.Utilities
 {
     /// <summary>
-    /// Debug formatters that print a list of objects as aligned text or JSON-like output.
+    /// Debug formatters that print a list of objects as aligned columns, as text or as JSON.
     /// </summary>
     public static class PrettyPrintExtensions
     {
         #region Methods
         /// <summary>
-        /// Converts an <see cref="IList{T}"/> to a formatted JSON string with specified indentations and selected properties.
+        /// Formats the list as a JSON array with one object per element, its columns aligned. <br/>
+        /// <i>Each entry becomes a key, named after the member it selects (<c>_x => _x.Health</c> gives <c>"Health"</c>), otherwise after the expression.</i> <br/>
+        /// <i>Numbers and booleans are written as JSON numbers and booleans, collections as arrays, everything else as an escaped string.</i>
         /// </summary>
-        /// <param name="_IList">The enumerable collection to convert to JSON.</param>
-        /// <param name="_Indentations">The number of spaces to use for indentation.</param>
-        /// <param name="_Entries">Expressions specifying the properties to include in the JSON output.</param>
-        /// <typeparam name="T">The <see cref="Type"/> of the elements in the collection.</typeparam>
-        /// <returns>A JSON string representing the collection with formatted entries and specified indentations.</returns>
+        /// <param name="_IList">The elements to format.</param>
+        /// <param name="_Indentations">The number of spaces before each element.</param>
+        /// <param name="_Entries">Select the values to write for each element.</param>
+        /// <typeparam name="T">The <see cref="Type"/> of the elements.</typeparam>
+        /// <returns>The JSON text.</returns>
         public static string PrettyJson<T>(this IList<T> _IList, int _Indentations, params Expression<Func<T, object?>>[] _Entries)
         {
-            var _entries = new List<Expression<Func<T, object?>>>(_Entries);
-            var _lengths = new int[_entries.Count];
-            var _output = new KeyValuePair<string, object?>[_IList.Count][];
-            
-            // ReSharper disable once InconsistentNaming
-            for (var i = 0; i < _IList.Count; i++)
+            var _getters = Compile(_Entries);
+            var _cells = new string[_IList.Count, _Entries.Length];
+            var _widths = new int[_Entries.Length];
+            var _builder = new StringBuilder();
+
+            for (var _column = 0; _column < _Entries.Length; _column++)
             {
-                _output[i] = new KeyValuePair<string, object?>[_entries.Count];
+                _builder.Clear();
+                AppendJsonString(_builder, Name(_Entries[_column])).Append(": ");
+                var _key = _builder.ToString();
 
-                // ReSharper disable once InconsistentNaming
-                for (var j = 0; j < _entries.Count; j++)
+                for (var _row = 0; _row < _IList.Count; _row++)
                 {
-                    MemberExpression? _memberExpression;
+                    _builder.Clear().Append(_key);
+                    AppendJsonValue(_builder, _getters[_column](_IList[_row]));
 
-                    if (_entries[j].Body is UnaryExpression { Operand: MemberExpression } _unaryExpression)
+                    if (_column != _Entries.Length - 1)
                     {
-                        // For boxed value types. (i.e., bool)
-                        _memberExpression = _unaryExpression.Operand as MemberExpression;
+                        _builder.Append(',');
                     }
-                    else
-                    {
-                        // For reference types or direct member expressions.
-                        _memberExpression = _entries[j].Body as MemberExpression;
-                    }
-                    
-                    var _name = $"\"{_memberExpression!.Member.Name}\": ";
-                    // ReSharper disable once RedundantAssignment
-                    var _value = string.Empty;
-                    var _lastElement = j != _entries.Count - 1 ? ", " : string.Empty;
-                    
-                    var _object = _entries[j].Compile().Invoke(_IList[i]);
-                    // ReSharper disable once ConvertIfStatementToConditionalTernaryExpression
-                    if (_object is IEnumerable _enumerable and not string)
-                    {
-                        _value = $"[{string.Join(", ", from object? _entry in _enumerable select $"\"{_entry}\"")}]{_lastElement}";
-                    }
-                    else
-                    {
-                        _value = $"{(_object != null ? $"\"{_object}\"" : "null")}{_lastElement}";
-                    }
-                    
-                    var _columnLength = _name.Length + _value.Length;
-                    
-                    _output[i][j] = new KeyValuePair<string, object?>(_name, _value);
 
-                    if (_lengths[j] < _columnLength)
-                    {
-                        _lengths[j] = _columnLength;
-                    }
+                    _cells[_row, _column] = _builder.ToString();
+                    _widths[_column] = System.Math.Max(_widths[_column], _cells[_row, _column].Length);
                 }
             }
-            
-            var _message = string.Empty;
 
-            // ReSharper disable once InconsistentNaming
-            for (var i = 0; i < _output.Length; i++)
+            _builder.Clear().Append('[');
+
+            for (var _row = 0; _row < _IList.Count; _row++)
             {
-                _message += string.Empty.PadLeft(_Indentations) + "{ ";
-                
-                // ReSharper disable once InconsistentNaming
-                for (var j = 0; j < _output[i].Length; j++)
+                _builder.Append('\n').Append(' ', _Indentations).Append("{ ");
+
+                for (var _column = 0; _column < _Entries.Length; _column++)
                 {
-                    var _name = _output[i][j].Key;
-                    var _value = _output[i][j].Value;
-                    var _length = _lengths[j];
-                    
-                    var _string = $"{_name}{_value}";
-                    
-                    _message += _string.PadRight(_length);
+                    var _isLast = _column == _Entries.Length - 1;
+                    _builder.Append(_isLast ? _cells[_row, _column] : _cells[_row, _column].PadRight(_widths[_column] + 1));
                 }
 
-                _message += " }" + (i != _output.Length - 1 ? ",\n" : string.Empty);
+                _builder.Append(" }");
+
+                if (_row != _IList.Count - 1)
+                {
+                    _builder.Append(',');
+                }
             }
-            
-            return _message;
+
+            return _builder.Append(_IList.Count == 0 ? "]" : "\n]").ToString();
         }
-        
+
         /// <summary>
-        /// Prints the elements of the enumerable in a formatted, human-readable string.
+        /// Formats the list as aligned text, one line per element, each entry as <c>Name: value</c> and the columns separated by <c>|</c>.
         /// </summary>
-        /// <param name="_IList">The <see cref="IList{T}"/> to format and print.</param>
-        /// <param name="_Title">An optional title to use for the formatted output.</param>
-        /// <param name="_Entries">The properties or fields of the elements to include in the formatted output.</param>
-        /// <typeparam name="T">The type of elements in the enumerable.</typeparam>
-        /// <returns>A formatted string representing the elements of the enumerable.</returns>
+        /// <param name="_IList">The elements to format.</param>
+        /// <param name="_Title">Optional; selects a value written as <c>[value]</c> at the start of each line.</param>
+        /// <param name="_Entries">Select the values to write for each element.</param>
+        /// <typeparam name="T">The <see cref="Type"/> of the elements.</typeparam>
+        /// <returns>The formatted text, ending with a line break.</returns>
         public static string PrintPretty<T>(this IList<T> _IList, Expression<Func<T, object?>>? _Title = null, params Expression<Func<T, object?>>[] _Entries)
         {
-            return PrintPretty(_IList, true, true, _Title, _Entries);
+            return _IList.PrintPretty(true, true, _Title, _Entries);
         }
 
         /// <summary>
-        /// Generates a formatted string representing the provided collection, with options for including a title and specific entries.
+        /// Formats the list as aligned text, one line per element, with the columns separated by <c>|</c>.
         /// </summary>
-        /// <param name="_IList">The <see cref="IList{T}"/> to be formatted.</param>
-        /// <param name="_PrintName">A boolean flag indicating if the property names should be included in the output.</param>
-        /// <param name="_Title">An optional expression defining the title for the formatted output.</param>
-        /// <param name="_Entries">Expressions defining the entries to be included in the formatted output.</param>
-        /// <typeparam name="T">The type of elements in the collection.</typeparam>
-        /// <returns>A string representing the formatted output of the collection.</returns>
+        /// <param name="_IList">The elements to format.</param>
+        /// <param name="_PrintName">True to write each entry as <c>Name: value</c>, false to write only the value.</param>
+        /// <param name="_Title">Optional; selects a value written as <c>[value]</c> at the start of each line.</param>
+        /// <param name="_Entries">Select the values to write for each element.</param>
+        /// <typeparam name="T">The <see cref="Type"/> of the elements.</typeparam>
+        /// <returns>The formatted text, ending with a line break.</returns>
         public static string PrintPretty<T>(this IList<T> _IList, bool _PrintName, Expression<Func<T, object?>>? _Title = null, params Expression<Func<T, object?>>[] _Entries)
         {
-            return PrintPretty(_IList, _PrintName, true, _Title, _Entries);
+            return _IList.PrintPretty(_PrintName, true, _Title, _Entries);
         }
 
         /// <summary>
-        /// Formats the elements of the specified collection into a readable string representation.
+        /// Formats the list as aligned text, one line per element, with the columns separated by <c>|</c>. <br/>
+        /// <i>Each entry is named after the member it selects (<c>_x => _x.Health</c> gives <c>Health</c>), otherwise after the expression.</i> <br/>
+        /// <i>Without names and title, each line starts with <c>-</c>.</i>
         /// </summary>
-        /// <param name="_IList">The <see cref="IList{T}"/> containing the data to format.</param>
-        /// <param name="_PrintName">A boolean flag indicating if the property names should be included in the output.</param>
-        /// <param name="_AddNewLineAtEnd">A boolean flag indicating if a newline should be added at the end of the output.</param>
-        /// <param name="_Title">An expression that selects the title property from the collection's elements.</param>
-        /// <param name="_Entries">An array of expressions that select properties from the collection's elements to include in the output.</param>
-        /// <typeparam name="T">The type of the elements in the collection.</typeparam>
-        /// <returns>A formatted string representation of the collection elements.</returns>
+        /// <param name="_IList">The elements to format.</param>
+        /// <param name="_PrintName">True to write each entry as <c>Name: value</c>, false to write only the value.</param>
+        /// <param name="_AddNewLineAtEnd">True to end the text with a line break.</param>
+        /// <param name="_Title">Optional; selects a value written as <c>[value]</c> at the start of each line.</param>
+        /// <param name="_Entries">Select the values to write for each element.</param>
+        /// <typeparam name="T">The <see cref="Type"/> of the elements.</typeparam>
+        /// <returns>The formatted text.</returns>
         public static string PrintPretty<T>(this IList<T> _IList, bool _PrintName = true, bool _AddNewLineAtEnd = true, Expression<Func<T, object?>>? _Title = null, params Expression<Func<T, object?>>[] _Entries)
         {
-            var _entries = new List<Expression<Func<T, object?>>>(_Entries);
+            var _offset = _Title == null ? 0 : 1;
+            var _columns = _Entries.Length + _offset;
+            var _getters = new Func<T, object?>[_columns];
+            var _prefixes = new string[_columns];
 
-            var _colon = string.Empty;
-            var _dash = string.Empty;
-            var _title = string.Empty;
-            var _additionalTitleCharacters = 1;
-            var _additionalColumnCharacters = 0;
-            
             if (_Title != null)
             {
-                _entries.Insert(0, _Title);
-                _title = "[{0}]";
+                _getters[0] = _Title.Compile();
             }
-            
-            var _lengths = new int[_entries.Count];
-            var _output = new KeyValuePair<string, object?>[_IList.Count][];
-            
-            _additionalTitleCharacters += Regex.Replace(_title, "[{]\\d+[}]", string.Empty).Length;
-            
-            if (_PrintName)
+
+            for (var _entry = 0; _entry < _Entries.Length; _entry++)
             {
-                _colon = ": ";
-                
-                _additionalColumnCharacters += _colon.Length;   
+                var _column = _entry + _offset;
+                _getters[_column] = _Entries[_entry].Compile();
+                _prefixes[_column] = _PrintName ? $"{Name(_Entries[_entry])}: " : string.Empty;
             }
-            // ReSharper disable once RedundantIfElseBlock
-            else
+
+            if (_Title == null && !_PrintName && _columns > 0)
             {
-                if (_Title == null)
+                _prefixes[0] = "-";
+            }
+
+            var _cells = new string[_IList.Count, _columns];
+            var _widths = new int[_columns];
+            var _builder = new StringBuilder();
+
+            for (var _row = 0; _row < _IList.Count; _row++)
+            {
+                for (var _column = 0; _column < _columns; _column++)
                 {
-                    _dash = "-";
-                    
-                    _additionalColumnCharacters += _dash.Length;
-                }
-            }
-            
-            // ReSharper disable once InconsistentNaming
-            for (var i = 0; i < _IList.Count; i++)
-            {
-                _output[i] = new KeyValuePair<string, object?>[_entries.Count];
+                    _builder.Clear();
+                    var _isTitle = _column < _offset;
 
-                // ReSharper disable once InconsistentNaming
-                for (var j = 0; j < _entries.Count; j++)
-                {
-                    var _name = string.Empty;
-                    
-                    if (_PrintName)
-                    {
-                        MemberExpression? _memberExpression;
-
-                        if (_entries[j].Body is UnaryExpression { Operand: MemberExpression } _unaryExpression)
-                        {
-                            // For boxed value types. (i.e., bool)
-                            _memberExpression = _unaryExpression.Operand as MemberExpression;
-                        }
-                        else
-                        {
-                            // For reference types or direct member expressions.
-                            _memberExpression = _entries[j].Body as MemberExpression;
-                        }   
-                        
-                        _name = _memberExpression!.Member.Name;
-                    }
-                    
-                    // ReSharper disable once RedundantAssignment
-                    var _value = string.Empty;
-                    var _object = _entries[j].Compile().Invoke(_IList[i]);
-                    if (_object is IEnumerable _enumerable and not string)
-                    {
-                        _value = $"{string.Join(", ", from object? _entry in _enumerable select _entry)}";
-                    }
-                    else
-                    {
-                        _value = _object != null ? _object.ToString() : "null";
-                    }
-                    
-                    var _columnLength = _name.Length + (_value?.Length ?? 0);
-
-                    var _isTitle = _Title != null && j == 0;
                     if (_isTitle)
                     {
-                        _columnLength += _additionalTitleCharacters;
+                        _builder.Append('[');
                     }
                     else
                     {
-                        _columnLength += _additionalColumnCharacters;
+                        _builder.Append(_prefixes[_column]);
                     }
-                    
-                    _output[i][j] = new KeyValuePair<string, object?>(_name, _value);
 
-                    if (_lengths[j] < _columnLength)
-                    {
-                        _lengths[j] = _columnLength;
-                    }
-                }
-            }
-            
-            var _message = string.Empty;
-            
-            foreach (var _keyValuePairs in _output)
-            {
-                // ReSharper disable once InconsistentNaming
-                for (var i = 0; i < _keyValuePairs.Length; i++)
-                {
-                    var _name = _keyValuePairs[i].Key;
-                    var _value = _keyValuePairs[i].Value;
-                    var _length = _lengths[i];
-                    
-                    string _string;
-                    
-                    var _isTitle = _Title != null && i == 0;
+                    AppendText(_builder, _getters[_column](_IList[_row]));
+
                     if (_isTitle)
                     {
-                        _string = string.Format($"{_title} ", _value);
-                        _length -= _name.Length;
+                        _builder.Append("] ");
                     }
-                    else
-                    {
-                        _string = i == 0 ? $"{_dash}{_name}{_colon}{_value}" : $"{_name}{_colon}{_value}";
-                    }
-                    
-                    _message += _string.PadRight(_length);
-                    
-                    var _isNotLast = i != _keyValuePairs.Length - 1;
-                    if (!_isTitle && _isNotLast)
-                    {
-                        _message += " | ";
-                    }
-                }
 
-                if (_AddNewLineAtEnd)
-                {
-                    _message += "\n";
+                    _cells[_row, _column] = _builder.ToString();
+                    _widths[_column] = System.Math.Max(_widths[_column], _cells[_row, _column].Length);
                 }
             }
 
-            return _message;
+            _builder.Clear();
+
+            for (var _row = 0; _row < _IList.Count; _row++)
+            {
+                if (_row != 0)
+                {
+                    _builder.Append('\n');
+                }
+
+                for (var _column = 0; _column < _columns; _column++)
+                {
+                    if (_column == _columns - 1)
+                    {
+                        _builder.Append(_cells[_row, _column]);
+                        break;
+                    }
+
+                    _builder.Append(_cells[_row, _column].PadRight(_widths[_column]));
+
+                    if (_column >= _offset)
+                    {
+                        _builder.Append(" | ");
+                    }
+                }
+            }
+
+            if (_AddNewLineAtEnd && _IList.Count != 0)
+            {
+                _builder.Append('\n');
+            }
+
+            return _builder.ToString();
+        }
+
+        /// <summary>
+        /// Compiles every entry once.
+        /// </summary>
+        /// <param name="_Entries">The entries to compile.</param>
+        /// <typeparam name="T">The <see cref="Type"/> of the elements.</typeparam>
+        /// <returns>The compiled entries, in the same order.</returns>
+        private static Func<T, object?>[] Compile<T>(Expression<Func<T, object?>>[] _Entries)
+        {
+            var _getters = new Func<T, object?>[_Entries.Length];
+
+            for (var _i = 0; _i < _Entries.Length; _i++)
+            {
+                _getters[_i] = _Entries[_i].Compile();
+            }
+
+            return _getters;
+        }
+
+        /// <summary>
+        /// Returns the name of the member that <paramref name="_Entry"/> selects, or the text of its body when it selects none.
+        /// </summary>
+        /// <param name="_Entry">The entry to name.</param>
+        /// <typeparam name="T">The <see cref="Type"/> of the elements.</typeparam>
+        /// <returns>The name.</returns>
+        private static string Name<T>(Expression<Func<T, object?>> _Entry)
+        {
+            return _Entry.Body.GetMemberName() ?? _Entry.Body.ToString();
+        }
+
+        /// <summary>
+        /// Appends <paramref name="_Value"/> as text; a collection as its elements joined by <c>", "</c>.
+        /// </summary>
+        /// <param name="_Builder">The <see cref="StringBuilder"/> to append to.</param>
+        /// <param name="_Value">The value to append.</param>
+        private static void AppendText(StringBuilder _Builder, object? _Value)
+        {
+            if (_Value is IEnumerable _enumerable and not string)
+            {
+                var _first = true;
+
+                foreach (var _element in _enumerable)
+                {
+                    if (!_first)
+                    {
+                        _Builder.Append(", ");
+                    }
+
+                    _Builder.Append(_element?.ToString() ?? "null");
+                    _first = false;
+                }
+
+                return;
+            }
+
+            _Builder.Append(_Value?.ToString() ?? "null");
+        }
+
+        /// <summary>
+        /// Appends <paramref name="_Value"/> as a JSON value.
+        /// </summary>
+        /// <param name="_Builder">The <see cref="StringBuilder"/> to append to.</param>
+        /// <param name="_Value">The value to append.</param>
+        /// <returns><paramref name="_Builder"/>.</returns>
+        private static StringBuilder AppendJsonValue(StringBuilder _Builder, object? _Value)
+        {
+            switch (_Value)
+            {
+                case null:
+                    return _Builder.Append("null");
+                case bool _bool:
+                    return _Builder.Append(_bool ? "true" : "false");
+                case float _float when !float.IsFinite(_float):
+                    return AppendJsonString(_Builder, _float.ToString(CultureInfo.InvariantCulture));
+                case double _double when !double.IsFinite(_double):
+                    return AppendJsonString(_Builder, ((IFormattable)_Value).ToString(null, CultureInfo.InvariantCulture));
+                case sbyte or byte or short or ushort or int or uint or long or ulong or float or double or decimal:
+                    return _Builder.Append(((IFormattable)_Value).ToString(null, CultureInfo.InvariantCulture));
+                case string _string:
+                    return AppendJsonString(_Builder, _string);
+                case IEnumerable _enumerable:
+                    _Builder.Append('[');
+                    var _first = true;
+
+                    foreach (var _element in _enumerable)
+                    {
+                        _Builder.Append(_first ? string.Empty : ", ");
+                        AppendJsonValue(_Builder, _element);
+                        _first = false;
+                    }
+
+                    return _Builder.Append(']');
+                default:
+                    return AppendJsonString(_Builder, _Value.ToString());
+            }
+        }
+
+        /// <summary>
+        /// Appends <paramref name="_Text"/> as a quoted JSON string, escaping quotes, backslashes and control characters.
+        /// </summary>
+        /// <param name="_Builder">The <see cref="StringBuilder"/> to append to.</param>
+        /// <param name="_Text">The text to append.</param>
+        /// <returns><paramref name="_Builder"/>.</returns>
+        private static StringBuilder AppendJsonString(StringBuilder _Builder, string? _Text)
+        {
+            if (_Text == null)
+            {
+                return _Builder.Append("null");
+            }
+
+            _Builder.Append('"');
+
+            foreach (var _char in _Text)
+            {
+                switch (_char)
+                {
+                    case '"': _Builder.Append("\\\""); break;
+                    case '\\': _Builder.Append("\\\\"); break;
+                    case '\n': _Builder.Append("\\n"); break;
+                    case '\r': _Builder.Append("\\r"); break;
+                    case '\t': _Builder.Append("\\t"); break;
+                    case < ' ': _Builder.Append("\\u").Append(((int)_char).ToString("x4")); break;
+                    default: _Builder.Append(_char); break;
+                }
+            }
+
+            return _Builder.Append('"');
         }
         #endregion
     }
