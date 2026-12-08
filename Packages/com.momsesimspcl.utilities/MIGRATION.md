@@ -543,9 +543,9 @@ Unity 6.6 stores a `Dictionary` field as a list of `key`/`value` rows. v4 stored
 
 `Tests/Editor/DataTests.cs` (`NativeDictionary_MigratesV4Data`) runs these steps on an asset. A custom comparer passed to a v4 constructor was lost on load already; with a native field, create it in `OnAfterDeserialize` from a `[NonSerialized]` copy if you need one.
 
-What Unity 6.6's built-in dictionary doesn't support (per its manual): interface or abstract keys and values (except `UnityEngine.Object` types), collection keys other than `string`, a dictionary directly inside another collection, `[SerializeReference]` on the field, editing several objects at once, and search in the Inspector. Prefab overrides are stored by index. Duplicate and `null` keys stay in the Inspector with a warning, and only the first one is used.
+What Unity 6.6's built-in dictionary doesn't support (per its manual): interface or abstract keys and values (except `UnityEngine.Object` types), enums larger than 32 bits, collection keys other than `string`, a dictionary directly inside another collection, `[SerializeReference]` on the field, editing several objects at once, and search in the Inspector. Prefab overrides are stored by index. Duplicate and `null` keys stay in the Inspector with a warning, and only the first one is used.
 
-Verified here: assets, `JsonUtility` (`{"prices":[{"key":"sword","value":5}]}`), and Windows player builds with Mono and IL2CPP (`Dictionary<string, int>`, `<int, Vector3>` and `<string, GameObject>` load from a scene; `JsonUtility` round-trips at runtime).
+The manual names no platform restriction; it is an engine feature for every platform Unity 6.6 builds for. Verified here: assets, `JsonUtility` (`{"prices":[{"key":"sword","value":5}]}`), a WebGL build, and Windows player builds with Mono and IL2CPP (`Dictionary<string, int>`, `<int, Vector3>` and `<string, GameObject>` load from a scene; `JsonUtility` round-trips at runtime).
 
 ### Changed
 
