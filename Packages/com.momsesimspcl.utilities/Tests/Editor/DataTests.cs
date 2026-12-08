@@ -464,6 +464,8 @@ namespace MomSesImSpcl.Utilities.Tests
             LogAssert.Expect(LogType.Warning, "WeightedShuffleBag: the outcome d has weight 0 and is never drawn.");
             Assert.AreEqual("c", _holder.bag.Draw());
             Assert.AreEqual(0, _holder.bag.Remaining);
+            Assert.AreEqual("c", _holder.bag.Draw(), "The next draw refills.");
+            LogAssert.NoUnexpectedReceived();
 
             _holder.bag.Clear();
             Assert.Throws<InvalidOperationException>(() => _holder.bag.Draw());

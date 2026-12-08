@@ -29,13 +29,13 @@ namespace MomSesImSpcl.Utilities.Editor
                 EditorGUILayout.Vector3Field("Position", _transform.position);
                 EditorGUILayout.Vector3Field("Euler Angles", _transform.eulerAngles);
                 EditorGUILayout.Vector3Field("Signed Euler Angles", _transform.SignedEulerAngles());
-                EditorGUILayout.Vector4Field("Rotation", ToVector4(_transform.rotation));
+                EditorGUILayout.Vector4Field("Rotation", _transform.rotation.ToVector4());
 
                 EditorGUILayout.LabelField("Local", EditorStyles.boldLabel);
                 EditorGUILayout.Vector3Field("Position", _transform.localPosition);
                 EditorGUILayout.Vector3Field("Euler Angles", _transform.localEulerAngles);
                 EditorGUILayout.Vector3Field("Signed Euler Angles", _transform.SignedLocalEulerAngles());
-                EditorGUILayout.Vector4Field("Rotation", ToVector4(_transform.localRotation));
+                EditorGUILayout.Vector4Field("Rotation", _transform.localRotation.ToVector4());
 
                 if (_transform is RectTransform _rectTransform)
                 {
@@ -60,13 +60,6 @@ namespace MomSesImSpcl.Utilities.Editor
         {
             return _RectTransform.localPosition + _RectTransform.localRotation * Vector3.Scale(_Point, _RectTransform.localScale);
         }
-
-        /// <summary>
-        /// Returns the components of <c>_Rotation</c> for <see cref="EditorGUILayout.Vector4Field(string, Vector4, GUILayoutOption[])"/>.
-        /// </summary>
-        /// <param name="_Rotation">The rotation.</param>
-        /// <returns>x, y, z and w of <c>_Rotation</c>.</returns>
-        private static Vector4 ToVector4(Quaternion _Rotation) => new(_Rotation.x, _Rotation.y, _Rotation.z, _Rotation.w);
         #endregion
     }
 }

@@ -100,6 +100,8 @@ namespace MomSesImSpcl.Utilities.Tests
             Assert.AreEqual(2.5f, new[] { 4f, 1f, 2f, 3f }.Median());
             Assert.AreEqual(15d, new[] { 10L, 20L }.Median());
             Assert.AreEqual(float.MaxValue, new[] { float.MaxValue }.Median());
+            Assert.AreEqual(float.PositiveInfinity, new[] { 1f, float.PositiveInfinity, float.PositiveInfinity }.Median(), "An infinite middle value is returned, not NaN.");
+            Assert.AreEqual(double.NegativeInfinity, new[] { double.NegativeInfinity }.Median());
             Assert.Throws<InvalidOperationException>(() => Array.Empty<double>().Median());
         }
 

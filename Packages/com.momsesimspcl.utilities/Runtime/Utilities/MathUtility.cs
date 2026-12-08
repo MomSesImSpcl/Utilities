@@ -131,31 +131,56 @@ namespace MomSesImSpcl.Utilities
             return Mathf.Abs(_value - _Target) < _SnapDistance ? _Target : _value;
         }
 
-        /// <inheritdoc cref="Damp(float, float, float, float, float)"/>
+        /// <summary>
+        /// <inheritdoc cref="Damp(float, float, float, float, float)" path="/summary/node()"/> <br/>
+        /// <i>Never snaps: the result only gets close to <c>_Target</c>; compare against a tolerance where an exact stop matters.</i>
+        /// </summary>
+        /// <inheritdoc cref="Damp(float, float, float, float, float)" path="/param"/>
+        /// <returns>The new value.</returns>
         public static Vector2 Damp(Vector2 _Current, Vector2 _Target, float _Smoothing, float _DeltaTimeSeconds)
         {
             return Vector2.Lerp(_Current, _Target, 1f - Mathf.Pow(_Smoothing, _DeltaTimeSeconds));
         }
 
-        /// <inheritdoc cref="Damp(float, float, float, float, float)"/>
+        /// <summary>
+        /// <inheritdoc cref="Damp(float, float, float, float, float)" path="/summary/node()"/> <br/>
+        /// <i>Never snaps: the result only gets close to <c>_Target</c>; compare against a tolerance where an exact stop matters.</i>
+        /// </summary>
+        /// <inheritdoc cref="Damp(float, float, float, float, float)" path="/param"/>
+        /// <returns>The new value.</returns>
         public static Vector3 Damp(Vector3 _Current, Vector3 _Target, float _Smoothing, float _DeltaTimeSeconds)
         {
             return Vector3.Lerp(_Current, _Target, 1f - Mathf.Pow(_Smoothing, _DeltaTimeSeconds));
         }
 
-        /// <inheritdoc cref="Damp(float, float, float, float, float)"/>
+        /// <summary>
+        /// <inheritdoc cref="Damp(float, float, float, float, float)" path="/summary/node()"/> <br/>
+        /// <i>Never snaps: the result only gets close to <c>_Target</c>; compare against a tolerance where an exact stop matters.</i>
+        /// </summary>
+        /// <inheritdoc cref="Damp(float, float, float, float, float)" path="/param"/>
+        /// <returns>The new value.</returns>
         public static Vector4 Damp(Vector4 _Current, Vector4 _Target, float _Smoothing, float _DeltaTimeSeconds)
         {
             return Vector4.Lerp(_Current, _Target, 1f - Mathf.Pow(_Smoothing, _DeltaTimeSeconds));
         }
 
-        /// <inheritdoc cref="Damp(float, float, float, float, float)"/>
+        /// <summary>
+        /// <inheritdoc cref="Damp(float, float, float, float, float)" path="/summary/node()"/> <br/>
+        /// <i>Never snaps: the result only gets close to <c>_Target</c>; compare against a tolerance where an exact stop matters.</i>
+        /// </summary>
+        /// <inheritdoc cref="Damp(float, float, float, float, float)" path="/param"/>
+        /// <returns>The new value.</returns>
         public static Quaternion Damp(Quaternion _Current, Quaternion _Target, float _Smoothing, float _DeltaTimeSeconds)
         {
             return Quaternion.Slerp(_Current, _Target, 1f - Mathf.Pow(_Smoothing, _DeltaTimeSeconds));
         }
 
-        /// <inheritdoc cref="Damp(float, float, float, float, float)"/>
+        /// <summary>
+        /// <inheritdoc cref="Damp(float, float, float, float, float)" path="/summary/node()"/> <br/>
+        /// <i>Never snaps: the result only gets close to <c>_Target</c>; compare against a tolerance where an exact stop matters.</i>
+        /// </summary>
+        /// <inheritdoc cref="Damp(float, float, float, float, float)" path="/param"/>
+        /// <returns>The new value.</returns>
         public static Color Damp(Color _Current, Color _Target, float _Smoothing, float _DeltaTimeSeconds)
         {
             return Color.Lerp(_Current, _Target, 1f - Mathf.Pow(_Smoothing, _DeltaTimeSeconds));

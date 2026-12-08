@@ -170,7 +170,7 @@ namespace MomSesImSpcl.Utilities
                 throw new ArgumentOutOfRangeException(nameof(_Occurrence), _Occurrence, "The first occurrence is 1.");
             }
 
-            var _match = new Regex(_Pattern, _RightToLeft ? _Options | RegexOptions.RightToLeft : _Options).Match(_String);
+            var _match = Regex.Match(_String, _Pattern, _RightToLeft ? _Options | RegexOptions.RightToLeft : _Options);
 
             for (var _i = 1u; _i < _Occurrence && _match.Success; _i++)
             {

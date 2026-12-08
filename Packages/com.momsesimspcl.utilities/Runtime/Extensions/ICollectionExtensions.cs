@@ -11,8 +11,7 @@ namespace MomSesImSpcl.Utilities
     {
         #region Methods
         /// <summary>
-        /// Adds <paramref name="_Count"/> new elements from <paramref name="_Factory"/>. <br/>
-        /// <i>A <see cref="List{T}"/> grows its capacity once up front.</i>
+        /// Adds <paramref name="_Count"/> new elements from <paramref name="_Factory"/>.
         /// </summary>
         /// <param name="_ICollection">The collection to add to.</param>
         /// <param name="_Count">How many elements to add.</param>
@@ -25,11 +24,6 @@ namespace MomSesImSpcl.Utilities
             if (_Count < 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(_Count), _Count, "The count must not be negative.");
-            }
-
-            if (_ICollection is List<T> _list && _list.Capacity < _list.Count + _Count)
-            {
-                _list.Capacity = _list.Count + _Count;
             }
 
             for (var _i = 0; _i < _Count; _i++)
