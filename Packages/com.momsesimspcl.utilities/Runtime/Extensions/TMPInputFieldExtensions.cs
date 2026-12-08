@@ -11,8 +11,8 @@ namespace MomSesImSpcl.Utilities
     {
         #region Methods
         /// <summary>
-        /// Ends editing, clears the text selection and, if the field is the <see cref="EventSystem"/>'s selection, deselects it. <br/>
-        /// <i>Deactivating alone leaves the field selected, so the next Submit input activates it again.</i>
+        /// Ends editing, hides the text selection highlight and, if the field is the <see cref="EventSystem"/>'s selection, deselects it. <br/>
+        /// <i>Deactivating alone leaves the field selected, so the next Submit input activates it again. The selection is only cleared visually: TMP keeps <see cref="TMP_InputField.selectionAnchorPosition"/> and <see cref="TMP_InputField.selectionFocusPosition"/>, so set them yourself if you read them later.</i>
         /// </summary>
         /// <param name="_InputField">The <see cref="TMP_InputField"/> to deselect.</param>
         public static void Deselect(this TMP_InputField _InputField)
