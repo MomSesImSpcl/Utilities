@@ -59,6 +59,8 @@ Open the repository root in Unity (it is a Unity project with the package embedd
 - **EditMode:** `MomSesImSpcl.Utilities.Tests.Editor`, plus `MomSesImSpcl.Utilities.Tests.Performance` when `com.unity.test-framework.performance` is installed.
 - **Integrations:** `MomSesImSpcl.Utilities.FMOD.Tests` (EditMode) and `MomSesImSpcl.Utilities.Netcode.Tests` (PlayMode) compile only when FMOD or Netcode for GameObjects is installed in the project.
 
+Every pull request also runs the EditMode tests in CI, and `main` accepts only pull requests that pass them ([AGENTS.md](AGENTS.md)).
+
 To run them in another project, add `"testables": ["com.momsesimspcl.utilities"]` to its `Packages/manifest.json`.
 
 ## Extending from your project
