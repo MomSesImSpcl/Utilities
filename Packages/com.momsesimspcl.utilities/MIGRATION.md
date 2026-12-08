@@ -574,7 +574,7 @@ Each integration is its own assembly that compiles only when its plugin is insta
 
 | v4 | v5 | Assembly | Compiled when |
 |---|---|---|---|
-| `RpcTargetExtensions.ExcludeServerAndSender(RpcParams, out ulong[], bool, bool)` (`#if NETCODE`) | `RpcTargetExtensions.NotServerAndSender(in RpcParams)` | `MomSesImSpcl.Utilities.Netcode` | `com.unity.netcode.gameobjects` 2.0.0 or newer is installed |
+| `RpcTargetExtensions.ExcludeServerAndSender(RpcParams, out ulong[], bool, bool)` (`#if NETCODE`) | `RpcTargetExtensions.NotServerAndSender(in RpcParams)` | `MomSesImSpcl.Utilities.Netcode` | `com.unity.netcode.gameobjects` 2.11.0 or newer is installed |
 | `EventReferenceExtensions.PlayOneShot(EventReference, string, float)` and `(EventReference, string[], float[])` (`#if FMOD`) | Same names, now `(…, Vector3 position = default)`; the multi-parameter overload takes `ReadOnlySpan<string>` and `ReadOnlySpan<float>` (arrays convert implicitly) | `MomSesImSpcl.Utilities.FMOD` | FMOD for Unity is installed as the package `com.fmod.fmod-for-unity` (2.04+) or `com.firelight.fmod-for-unity` (2.03 converted to a package), version 2.3.0 or newer; for a folder install in `Assets/Plugins/FMOD`, add `FMOD` to *Player Settings → Scripting Define Symbols* |
 | `BankReference` (`#if FMOD`) | `BankReference`, unchanged data; new constructor `(string, bool)` | `MomSesImSpcl.Utilities.FMOD` | as above |
 

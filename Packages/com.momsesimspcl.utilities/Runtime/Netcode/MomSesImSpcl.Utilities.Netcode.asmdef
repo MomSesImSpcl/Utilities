@@ -17,7 +17,7 @@
     "versionDefines": [
         {
             "name": "com.unity.netcode.gameobjects",
-            "expression": "2.0.0",
+            "expression": "2.11.0",
             "define": "MOMSESIMSPCL_NETCODE"
         }
     ],
