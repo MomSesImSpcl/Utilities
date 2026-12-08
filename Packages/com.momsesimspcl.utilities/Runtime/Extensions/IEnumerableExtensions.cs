@@ -447,7 +447,7 @@ namespace MomSesImSpcl.Utilities
         /// <exception cref="InvalidOperationException">When the sequence is empty.</exception>
         public static float Median(this IEnumerable<float> _Values)
         {
-            return Median(_Values, static (_Left, _Right) => _Left + (_Right - _Left) / 2f);
+            return Median(_Values, static (_Left, _Right) => _Left == _Right ? _Left : _Left + (_Right - _Left) / 2f);
         }
 
         /// <summary>
@@ -459,7 +459,7 @@ namespace MomSesImSpcl.Utilities
         /// <exception cref="InvalidOperationException">When the sequence is empty.</exception>
         public static double Median(this IEnumerable<double> _Values)
         {
-            return Median(_Values, static (_Left, _Right) => _Left + (_Right - _Left) / 2d);
+            return Median(_Values, static (_Left, _Right) => _Left == _Right ? _Left : _Left + (_Right - _Left) / 2d);
         }
 
         /// <summary>

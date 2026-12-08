@@ -238,7 +238,7 @@ namespace MomSesImSpcl.Utilities
         {
             var _direction = _Target - _Source;
 
-            if (_direction.sqrMagnitude < Mathf.Epsilon)
+            if (_direction.sqrMagnitude < Vector3.kEpsilon * Vector3.kEpsilon)
             {
                 return _DefaultRotation ?? Quaternion.identity;
             }

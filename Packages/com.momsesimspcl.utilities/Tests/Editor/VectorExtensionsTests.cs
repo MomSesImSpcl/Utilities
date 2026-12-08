@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace MomSesImSpcl.Utilities.Tests
 {
@@ -124,6 +125,19 @@ namespace MomSesImSpcl.Utilities.Tests
 
             Assert.IsFalse(float.IsNaN(_rotation.x) || float.IsNaN(_rotation.y) || float.IsNaN(_rotation.z) || float.IsNaN(_rotation.w));
             Assert.Less(Vector3.Distance(Vector3.right, _rotation * Vector3.forward), TOLERANCE);
+        }
+
+        /// <summary>
+        /// Both look-at rotations return the default rotation, without a "Look rotation viewing vector is zero" log, when the points are closer than <see cref="Vector3.kEpsilon"/>.
+        /// </summary>
+        [Test]
+        public void GetLookAtRotation_NearlySamePoints_ReturnsDefault()
+        {
+            var _default = Quaternion.Euler(0f, 45f, 0f);
+
+            Assert.AreEqual(_default, Vector3.zero.Get3DLookAtRotation(new Vector3(0f, 0f, 1e-6f), _DefaultRotation: _default));
+            Assert.AreEqual(_default, Vector2.zero.Get2DLookAtRotation(new Vector2(1e-20f, 0f), _DefaultRotation: _default));
+            LogAssert.NoUnexpectedReceived();
         }
 
         /// <summary>

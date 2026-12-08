@@ -191,10 +191,6 @@ namespace MomSesImSpcl.Utilities
                 {
                     _gcd = MathUtility.GreatestCommonDivisor(_gcd, _outcome.Value);
                 }
-                else
-                {
-                    Debug.LogWarning($"WeightedShuffleBag: the outcome {_outcome.Key} has weight {_outcome.Value} and is never drawn.");
-                }
             }
 
             if (_gcd == 0)
@@ -217,12 +213,20 @@ namespace MomSesImSpcl.Utilities
         void ISerializationCallbackReceiver.OnBeforeSerialize() { }
 
         /// <summary>
-        /// Empties the bag, so the next <see cref="Draw()"/> refills it from the loaded outcomes.
+        /// Empties the bag, so the next <see cref="Draw()"/> refills it from the loaded outcomes, and warns once per outcome that is never drawn.
         /// </summary>
         void ISerializationCallbackReceiver.OnAfterDeserialize()
         {
             this.outcomes ??= new List<SerializedKeyValuePair<T, int>>();
             this.bag?.Clear();
+
+            foreach (var _outcome in this.outcomes)
+            {
+                if (_outcome.Value <= 0)
+                {
+                    Debug.LogWarning($"WeightedShuffleBag: the outcome {_outcome.Key} has weight {_outcome.Value} and is never drawn.");
+                }
+            }
         }
         #endregion
     }
