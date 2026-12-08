@@ -47,3 +47,5 @@ jobs:
         with:
           projectPath: .
           testMode: editmode
+          # The action defaults to image version 3, which has no tags for this Unity version.
+          containerRegistryImageVersion: 4
