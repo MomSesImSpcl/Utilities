@@ -9,7 +9,7 @@ namespace MomSesImSpcl.Utilities.Editor
     /// <summary>
     /// Draws an integer field marked with <see cref="AsEnumAttribute"/> as a popup of the enum's values, or as a flags field for a <see cref="FlagsAttribute"/> enum. <br/>
     /// <i>Also draws a struct field that converts to and from an integer type through <c>implicit</c> or <c>explicit</c> operators, such as Anti-Cheat Toolkit's <c>ObscuredInt</c>.</i> <br/>
-    /// <i>Draws a warning and the default field when the field is neither or the type isn't an enum.</i>
+    /// <i>Draws a warning and the default field when the field is neither, the type isn't an enum, or it is a <see cref="FlagsAttribute"/> enum backed by <see cref="long"/> or <see cref="ulong"/>.</i>
     /// </summary>
     [CustomPropertyDrawer(typeof(AsEnumAttribute))]
     public sealed class AsEnumDrawer : PropertyDrawer
@@ -84,6 +84,12 @@ namespace MomSesImSpcl.Utilities.Editor
             if (_EnumType is not { IsEnum: true })
             {
                 return $"[AsEnum] needs an enum type, not {_EnumType?.Name ?? "null"}.";
+            }
+
+            // EditorGUI.EnumFlagsField throws NotSupportedException for long and ulong enums.
+            if (_EnumType.IsDefined(typeof(FlagsAttribute), false) && Type.GetTypeCode(Enum.GetUnderlyingType(_EnumType)) is TypeCode.Int64 or TypeCode.UInt64)
+            {
+                return $"[AsEnum] can't show {_EnumType.Name} as flags: Unity's flags field supports enums up to 32 bits, not {Enum.GetUnderlyingType(_EnumType).Name}.";
             }
 
             if (_Property.propertyType == SerializedPropertyType.Integer || GetConversion(_Property) is not null)
