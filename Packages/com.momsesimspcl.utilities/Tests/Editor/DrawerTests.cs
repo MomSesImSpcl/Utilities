@@ -61,6 +61,8 @@ namespace MomSesImSpcl.Utilities.Tests
                 Assert.AreEqual(UnsignedEnum.Max, AsEnumDrawer.GetValue(_ulong, typeof(UnsignedEnum)));
 
                 Assert.IsNull(AsEnumDrawer.GetError(_byte, typeof(ByteFlags)));
+                Assert.IsNull(AsEnumDrawer.GetError(_long, typeof(SignedEnum)), "A long enum without [Flags] is a popup.");
+                Assert.IsNotNull(AsEnumDrawer.GetError(_long, typeof(LongFlags)), "Unity's flags field throws for 64-bit enums.");
                 Assert.IsNotNull(AsEnumDrawer.GetError(_byte, typeof(int)));
                 Assert.IsNotNull(AsEnumDrawer.GetError(_serializedObject.FindProperty(nameof(EnumHolder.floatField)), typeof(ByteFlags)));
             }
@@ -127,6 +129,12 @@ namespace MomSesImSpcl.Utilities.Tests
         /// </summary>
         [Flags]
         private enum ByteFlags : byte { A = 1, B = 2, C = 4 }
+
+        /// <summary>
+        /// A flags enum backed by <see cref="long"/>.
+        /// </summary>
+        [Flags]
+        private enum LongFlags : long { A = 1, High = 1L << 40 }
 
         /// <summary>
         /// An enum with a negative value.

@@ -496,7 +496,7 @@ v4's `Math` and `Console` clashed with `System.Math` and `System.Console`; they 
 - `CameraHelper.ScreenSizeChanged` clears its subscribers when Play Mode starts, also without a domain reload: subscribe in `OnEnable`.
 - `AngleFinder` measures counter-clockwise from the screen's right, as `Camera.ScreenAngleTo` does; it no longer adds an `InspectorComment`.
 - `ProgressBar` is a plain serializable class without Odin, drawn as one bar with the steps and the remaining time. `Value` is clamped to `Max`; `InProgress` is a public property.
-- `AsEnumDrawer` draws `[Flags]` enums as a flags field, shows mixed values, and draws a warning instead of throwing for a non-integer field or a non-enum type.
+- `AsEnumDrawer` draws `[Flags]` enums as a flags field, shows mixed values, and draws a warning instead of throwing for a non-integer field, a non-enum type, or a `[Flags]` enum backed by `long` or `ulong` (Unity's flags field supports enums up to 32 bits).
 - `ElementNameDrawer` labels nested collections by the innermost index, keeps the default label outside a collection and past the last name, and gives expanded elements their full height.
 - `ChildLabelAttribute` has a plain drawer, so it works without Odin.
 

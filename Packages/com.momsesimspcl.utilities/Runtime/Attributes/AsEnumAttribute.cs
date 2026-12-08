@@ -6,7 +6,8 @@ namespace MomSesImSpcl.Utilities
 {
     /// <summary>
     /// Shows an integer field in the Inspector as a value of an enum, e.g. to store an enum from another assembly as an <see cref="int"/>. <br/>
-    /// <i>A <see cref="FlagsAttribute"/> enum is shown as a flags field. The field can be any integer type from <see cref="byte"/> to <see cref="ulong"/>.</i>
+    /// <i>A <see cref="FlagsAttribute"/> enum is shown as a flags field. The field can be any integer type from <see cref="byte"/> to <see cref="ulong"/>.</i> <br/>
+    /// <b>A <see cref="FlagsAttribute"/> enum backed by <see cref="long"/> or <see cref="ulong"/> shows a warning and the plain field: Unity's flags field supports enums up to 32 bits.</b>
     /// </summary>
     [Conditional("UNITY_EDITOR")]
     public sealed class AsEnumAttribute : PropertyAttribute
