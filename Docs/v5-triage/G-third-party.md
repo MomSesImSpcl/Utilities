@@ -9,7 +9,7 @@ Decision 13 brings the integrations back: each one lives in its own assembly `Mo
 | Plugin | v4 code | Detection (verified) | Proposed assembly | Recommended outcome |
 |---|---|---|---|---|
 | DOTween (free and Pro) | `TweenExtensions` (57), `CameraShake` (217), `LightFlicker` (73), `DOTween Ease Effects.txt` | DOTween adds `DOTWEEN` itself when `DOTween.dll` is imported (since 1.2.760), removes it on delete. Precompiled `DOTween.dll`, auto-referenced, no asmdef, no UPM package. | `MomSesImSpcl.Utilities.DOTween`, `defineConstraints: ["DOTWEEN"]`, `overrideReferences: false` | No assembly yet: both extensions have built-ins (`OnKill`, `onComplete +=`); CameraShake and LightFlicker stay dropped (decision 6). |
-| FMOD for Unity | 12 files (1,322 lines) | No define of its own. 2.04 is the UPM package `com.fmod.fmod-for-unity`; 2.03 converted by hand is `com.firelight.fmod-for-unity`; folder installs have nothing. Asmdefs `FMODUnity`, `FMODUnityEditor`. | `MomSesImSpcl.Utilities.FMOD` (+ optional `.Editor`), `versionDefines` on both package names set `FMOD`, `defineConstraints: ["FMOD"]`; folder users set `FMOD` by hand | Keep: parameter `PlayOneShot` overloads (fixed) and `BankReference`. The rest is covered by FMOD itself (`FMOD.GUID`, `StudioEventEmitter`, editor `EventManager`). |
+| FMOD for Unity | 12 files (1,322 lines) | No define of its own. 2.04 is the UPM package `com.fmod.fmod-for-unity` per the docs, but the 2.04.00 tarball from fmod.com installs as `com.fmod.fmod-for-unity.v204`; 2.03 converted by hand is `com.firelight.fmod-for-unity`; folder installs have nothing. Asmdefs `FMODUnity`, `FMODUnityEditor`. | `MomSesImSpcl.Utilities.FMOD` (+ optional `.Editor`), `versionDefines` on both package names set `FMOD`, `defineConstraints: ["FMOD"]`; folder users set `FMOD` by hand | Keep: parameter `PlayOneShot` overloads (fixed) and `BankReference`. The rest is covered by FMOD itself (`FMOD.GUID`, `StudioEventEmitter`, editor `EventManager`). |
 | Rewired | `InputActionEventDataExtensions` (37), `CustomRewiredStandaloneInputModule` (129) + editor (16) | No define, no asmdef (removed in 1.1.8.3). The input module is loose source in firstpass assemblies, which no asmdef can reference. | `MomSesImSpcl.Utilities.Rewired`, `defineConstraints: ["REWIRED"]` (manual define), or a UPM sample | Drop all three, or keep the extension in an assembly and ship the module as a sample. |
 | Anti-Cheat Toolkit | `ObscuredIntExtensions` (28), `#if ACTK_IS_HERE` in `AsEnumDrawer` (36) | `ACTK_IS_HERE` is ACTk's documented manual option (Settings checkbox). Asmdefs `ACTk.Runtime`, `ACTk.Editor`. | `MomSesImSpcl.Utilities.ACTk(.Editor)`, `defineConstraints: ["ACTK_IS_HERE"]` | No assembly: `AsEnum` becomes `((int)x).AsEnum<T>()`; the shared `AsEnumDrawer` learns ObscuredXxx through their conversion operators, with no ACTk code. |
 | Steamworks.NET | `#if STEAMWORKS_NET` in `PlatformDetector` (~9) | Adds `STEAMWORKS_NET` itself, for the selected Standalone target only. UPM git-URL install `com.rlabrecque.steamworks.net` supports `versionDefines`. | `MomSesImSpcl.Utilities.Steamworks`, `versionDefines` ≥ 2025.165.0 | Drop and document `SteamUtils.IsRunningOnSteamHardware()`; v4's `IsSteamRunningOnSteamDeck` no longer exists. |
@@ -35,7 +35,7 @@ Recommendations are marked ✓. Numbers are referenced in the per-plugin section
 - G4. With G1–G3 as recommended the DOTween assembly is empty: ✓ don't create it now (the recipe stays documented), or create it anyway.
 
 **FMOD**
-- G5. Detection: ✓ `versionDefines` on `com.fmod.fmod-for-unity` and `com.firelight.fmod-for-unity` (≥ 2.3.0) plus a manual `FMOD` define for folder installs; or an editor script that adds the define when the `FMODUnity` assembly exists. Symbol name: ✓ `FMOD` (v4-compatible) or `MOMSESIMSPCL_FMOD`.
+- G5. Detection: ✓ `versionDefines` on `com.fmod.fmod-for-unity`, `com.fmod.fmod-for-unity.v204` (added after the 2.04.00 check, PR #19) and `com.firelight.fmod-for-unity` (≥ 2.3.0) plus a manual `FMOD` define for folder installs; or an editor script that adds the define when the `FMODUnity` assembly exists. Symbol name: ✓ `FMOD` (v4-compatible) or `MOMSESIMSPCL_FMOD`.
 - G6. Type-keyed `PlayOneShot`/`Stop`: ✓ drop (use `StudioEventEmitter` or an owned `EventInstance`), or rewrite as a small owning handle.
 - G7. `FMODParameter` + `ParameterLabel`: ✓ drop, or rewrite as one serializable `EventParameter` with a drawer fed by FMOD's editor cache.
 - G8. `FMODHelper`: ✓ drop, or keep thin editor wrappers over FMOD's undocumented `EventManager`.
@@ -58,7 +58,7 @@ Recommendations are marked ✓. Numbers are referenced in the per-plugin section
 **UniTask, ZLinq, Netcode**
 - G18. UniTask assembly: ✓ none, or an empty one for future helpers.
 - G19. ZLinq assembly: ✓ none; or keyed on `com.cysharp.zlinq`; or a manual define.
-- G20. Netcode minimum version: ✓ 2.0.0, or 1.8.1 (API floor, untested).
+- G20. Netcode minimum version: ~~2.0.0~~ ✓ 2.11.0 (changed after the release check, PR #18: 2.0.0–2.10.0 don't compile on Unity 6000.6), or 1.8.1 (API floor, untested).
 
 **VR, Odin, Roslyn**
 - G21. Runtime "XR device active" helper: ✓ no, or `XRSettings.isDeviceActive` in core via `versionDefines` on `com.unity.modules.xr`.
@@ -174,7 +174,7 @@ Other bindings: `MomSesImSpcl.asmdef` references `GUID:0c752da273b17c547ae705acf
 
 **Current FMOD version checked.** FMOD for Unity 2.03.15 (2026-09-21, docs footer; GitHub branch `2.03` commit "Update for 2.03.15", 2026-09-29) and 2.04.00 (2026-09-29, docs footer). Source read from the official repo `fmod/UnityIntegration`, branch `2.03`. The repo's `2.04` branch still holds 2.02.35, so the 2.04 source is not public: every 2.04 source claim is **verify**. Supported Unity versions: 2.03.15 lists up to 6.5 and 2.04.00 lists 6.0, 6.3 and 6.5. Neither lists 6.6, so this target is **verify**.
 
-**Distribution changed in 2.04.** Up to 2.03, FMOD ships as an Asset Store `.unitypackage` in `Assets/Plugins/FMOD`. You can turn it into a local UPM package by hand; the docs name it `com.firelight.fmod-for-unity` with version `2.3.15`. From 2.04, FMOD is a UPM package named `com.fmod.fmod-for-unity` ("Install package by name..." or a tarball from fmod.com). The 2.04 upgrade steps say to delete `Assets/Plugins/FMOD`. It is not on the Unity registry or OpenUPM (both answer "not found"). The Asset Store delivers it.
+**Distribution changed in 2.04.** Up to 2.03, FMOD ships as an Asset Store `.unitypackage` in `Assets/Plugins/FMOD`. You can turn it into a local UPM package by hand; the docs name it `com.firelight.fmod-for-unity` with version `2.3.15`. From 2.04, FMOD is a UPM package named `com.fmod.fmod-for-unity` ("Install package by name..." or a tarball from fmod.com); the 2.04.00 tarball is actually named `com.fmod.fmod-for-unity.v204`. The 2.04 upgrade steps say to delete `Assets/Plugins/FMOD`. It is not on the Unity registry or OpenUPM (both answer "not found"). In the 2026-12-08 check, the Asset Store still delivered the 2.02 line (2.02.35, a folder install that does not compile on 6000.6).
 
 **Assemblies FMOD ships (2.03 source).** All names and GUIDs come from the `.asmdef.meta` files:
 
@@ -204,6 +204,7 @@ Runtime asmdef `MomSesImSpcl.Utilities.FMOD`:
 "defineConstraints": ["FMOD"],
 "versionDefines": [
   { "name": "com.fmod.fmod-for-unity",      "expression": "2.3.0", "define": "FMOD" },
+  { "name": "com.fmod.fmod-for-unity.v204", "expression": "2.3.0", "define": "FMOD" },
   { "name": "com.firelight.fmod-for-unity", "expression": "2.3.0", "define": "FMOD" }
 ]
 ```
