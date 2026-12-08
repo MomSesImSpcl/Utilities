@@ -50,7 +50,7 @@ Optional integrations compile only when their plugin is installed:
 
 The code follows the [Unity-Performance](https://github.com/MomSesImSpcl/Unity-Performance) rules: zero GC allocations on hot paths, and Unity or .NET built-ins first, so a helper exists only where the platform has none. Package-specific rules, such as one namespace per assembly, are in [AGENTS.md](AGENTS.md).
 
-With that plugin installed in Claude Code, its `find_helper` tool indexes this package like the rest of a Unity project, and its opt-in helper promotion (`unity-perf.json`) adds new project-agnostic helpers to this package through PRs.
+The package does not depend on that plugin: it builds, runs and is extended without it. With the plugin installed in Claude Code, its `find_helper` tool also indexes this package, and its opt-in package-first mode automates the steps in [Extending from your project](#extending-from-your-project).
 
 ## Tests
 
@@ -60,6 +60,16 @@ Open the repository root in Unity (it is a Unity project with the package embedd
 - **Integrations:** `MomSesImSpcl.Utilities.FMOD.Tests` (EditMode) and `MomSesImSpcl.Utilities.Netcode.Tests` (PlayMode) compile only when FMOD or Netcode for GameObjects is installed in the project.
 
 To run them in another project, add `"testables": ["com.momsesimspcl.utilities"]` to its `Packages/manifest.json`.
+
+## Extending from your project
+
+To add to or fix the package while you work on a game, edit it in place instead of in a separate checkout:
+
+1. Add this repository as a git submodule outside `Packages/` (it is a whole Unity project, with the package in a subfolder): `git submodule add https://github.com/MomSesImSpcl/Utilities.git External/Utilities`. In `Packages/manifest.json`, set `"com.momsesimspcl.utilities": "file:../External/Utilities/Packages/com.momsesimspcl.utilities"`. Unity uses a `file:` package in place, so edits take effect directly.
+2. In `Packages/com.momsesimspcl.utilities`, create a branch, make the change with tests, and commit. Commit the updated submodule in your project too, so every machine uses the same package commit.
+3. To share it, push the branch to your fork and open a pull request here, following [AGENTS.md](AGENTS.md). Your project keeps using the branch meanwhile. Before the next change, merge upstream `main` into it.
+
+Never edit the copy in `Library/PackageCache`: Unity replaces it.
 
 ## Contributing
 
