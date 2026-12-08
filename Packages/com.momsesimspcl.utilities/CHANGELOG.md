@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `LayerMaskExtensions.Contains(int)`: whether a layer index is in a `LayerMask`; `false` for a layer outside `0` to `31`.
+
 ## [5.0.0] - 2026-12-06
 
 v5 is a breaking rebuild. [MIGRATION.md](MIGRATION.md) lists every removed, renamed and changed API, with the upgrade steps in its *Summary*.
