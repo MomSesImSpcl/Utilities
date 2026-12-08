@@ -496,7 +496,7 @@ v4's `Math` and `Console` clashed with `System.Math` and `System.Console`; they 
 - `CameraHelper.ScreenSizeChanged` clears its subscribers when Play Mode starts, also without a domain reload: subscribe in `OnEnable`.
 - `AngleFinder` measures counter-clockwise from the screen's right, as `Camera.ScreenAngleTo` does; it no longer adds an `InspectorComment`.
 - `ProgressBar` is a plain serializable class without Odin, drawn as one bar with the steps and the remaining time. `Value` is clamped to `Max`; `InProgress` is a public property.
-- `AsEnumDrawer` draws `[Flags]` enums as a flags field, shows mixed values, and draws a warning instead of throwing for a non-integer field or a non-enum type.
+- `AsEnumDrawer` draws `[Flags]` enums as a flags field, shows mixed values, and draws a warning instead of throwing for a non-integer field, a non-enum type, or a `[Flags]` enum backed by `long` or `ulong` (Unity's flags field supports enums up to 32 bits).
 - `ElementNameDrawer` labels nested collections by the innermost index, keeps the default label outside a collection and past the last name, and gives expanded elements their full height.
 - `ChildLabelAttribute` has a plain drawer, so it works without Odin.
 
@@ -574,7 +574,7 @@ Each integration is its own assembly that compiles only when its plugin is insta
 
 | v4 | v5 | Assembly | Compiled when |
 |---|---|---|---|
-| `RpcTargetExtensions.ExcludeServerAndSender(RpcParams, out ulong[], bool, bool)` (`#if NETCODE`) | `RpcTargetExtensions.NotServerAndSender(in RpcParams)` | `MomSesImSpcl.Utilities.Netcode` | `com.unity.netcode.gameobjects` 2.0.0 or newer is installed |
+| `RpcTargetExtensions.ExcludeServerAndSender(RpcParams, out ulong[], bool, bool)` (`#if NETCODE`) | `RpcTargetExtensions.NotServerAndSender(in RpcParams)` | `MomSesImSpcl.Utilities.Netcode` | `com.unity.netcode.gameobjects` 2.11.0 or newer is installed |
 | `EventReferenceExtensions.PlayOneShot(EventReference, string, float)` and `(EventReference, string[], float[])` (`#if FMOD`) | Same names, now `(…, Vector3 position = default)`; the multi-parameter overload takes `ReadOnlySpan<string>` and `ReadOnlySpan<float>` (arrays convert implicitly) | `MomSesImSpcl.Utilities.FMOD` | FMOD for Unity is installed as the package `com.fmod.fmod-for-unity.v204` (the 2.04 tarball from fmod.com), `com.fmod.fmod-for-unity` or `com.firelight.fmod-for-unity` (2.03 converted to a package), version 2.3.0 or newer; for a folder install in `Assets/Plugins/FMOD`, add `FMOD` to *Player Settings → Scripting Define Symbols* |
 | `BankReference` (`#if FMOD`) | `BankReference`, unchanged data; new constructor `(string, bool)` | `MomSesImSpcl.Utilities.FMOD` | as above |
 

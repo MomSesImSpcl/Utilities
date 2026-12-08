@@ -5,7 +5,7 @@ namespace MomSesImSpcl.Utilities
 {
     /// <summary>
     /// Contains extension methods for <see cref="RpcTarget"/>. <br/>
-    /// <i>Compiles only when <c>com.unity.netcode.gameobjects</c> 2.0.0 or newer is installed.</i>
+    /// <i>Compiles only when <c>com.unity.netcode.gameobjects</c> 2.11.0 or newer is installed (older versions don't compile on Unity 6000.6).</i>
     /// </summary>
     public static class RpcTargetExtensions
     {
