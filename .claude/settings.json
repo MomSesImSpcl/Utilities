@@ -1,0 +1,8 @@
+{
+  "extraKnownMarketplaces": {
+    "gqy-plugins": { "source": { "source": "github", "repo": "MomSesImSpcl/Unity-Performance" } }
+  },
+  "enabledPlugins": {
+    "unity-perf@gqy-plugins": true
+  }
+}
