@@ -1,3 +1,4 @@
+#if !UNITY_WEBGL
 using System;
 using System.Collections;
 using System.IO;
@@ -99,3 +100,4 @@ namespace MomSesImSpcl.Utilities.Tests
         #endregion
     }
 }
+#endif
