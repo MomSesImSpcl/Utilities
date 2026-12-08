@@ -1,0 +1,23 @@
+# Keeps one open release pull request that collects merged changes since the last release, from their
+# Conventional Commits titles (feat:, fix:, feat!:). Merging it bumps package.json, updates CHANGELOG.md,
+# tags vX.Y.Z and publishes the GitHub release.
+# Pull requests and pushes made with GITHUB_TOKEN start no workflows, so the release PR's test check is
+# started by hand: gh workflow run tests.yml --ref <release PR branch>.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848 # v5.0.1
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
