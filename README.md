@@ -48,7 +48,7 @@ Optional integrations compile only when their plugin is installed:
 
 ## Design rules
 
-The code follows the [Unity-Performance](https://github.com/MomSesImSpcl/Unity-Performance) rules: zero GC allocations on hot paths, and Unity or .NET built-ins first, so a helper exists only where the platform has none.
+The code follows the [Unity-Performance](https://github.com/MomSesImSpcl/Unity-Performance) rules: zero GC allocations on hot paths, and Unity or .NET built-ins first, so a helper exists only where the platform has none. Package-specific rules, such as one namespace per assembly, are in [AGENTS.md](AGENTS.md).
 
 With that plugin installed in Claude Code, its `find_helper` tool indexes this package like the rest of a Unity project, and its opt-in helper promotion (`unity-perf.json`) adds new project-agnostic helpers to this package through PRs.
 
@@ -63,7 +63,7 @@ To run them in another project, add `"testables": ["com.momsesimspcl.utilities"]
 
 ## Contributing
 
-One pull request per helper group (for example, numeric extensions or data types). List every rename, removal and behaviour change in [MIGRATION.md](Packages/com.momsesimspcl.utilities/MIGRATION.md), and add tests for new logic.
+See [AGENTS.md](AGENTS.md): it links the shared coding standards and lists the rules specific to this package.
 
 ## Upgrading from v4
 
