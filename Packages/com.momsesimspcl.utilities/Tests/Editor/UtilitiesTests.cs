@@ -152,11 +152,23 @@ namespace MomSesImSpcl.Utilities.Tests
         [Test]
         public void Benchmark_ElapsedAndAllocated()
         {
-            var _benchmark = Benchmark.Start(TimeResolution.Milliseconds);
-            var _bytes = new byte[1_000_000];
-            System.Threading.Thread.Sleep(20);
+            Benchmark _benchmark;
+            byte[] _bytes;
+            int _collections;
+            var _attempts = 0;
+
+            // A garbage collection in between shrinks the heap growth, even below 0 (as documented), so measure again until none ran.
+            do
+            {
+                _collections = System.GC.CollectionCount(0);
+                _benchmark = Benchmark.Start(TimeResolution.Milliseconds);
+                _bytes = new byte[1_000_000];
+                System.Threading.Thread.Sleep(20);
+            }
+            while (System.GC.CollectionCount(0) != _collections && ++_attempts < 10);
 
             Assert.GreaterOrEqual(_benchmark.Elapsed.TotalMilliseconds, 15d);
+            Assert.AreEqual(_collections, System.GC.CollectionCount(0), "A garbage collection ran during every attempt.");
             Assert.GreaterOrEqual(_benchmark.HeapGrowthBytes, _bytes.Length);
             StringAssert.IsMatch(@"^Elapsed: <b>\d+(\.\d+)?</b> ms \| Heap growth: <b>\d+(\.\d+)?</b> KB$", _benchmark.ToString());
             Assert.AreEqual(System.TimeSpan.Zero, default(Benchmark).Elapsed);
